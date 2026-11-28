@@ -1,0 +1,1 @@
+Automatyczne dołączanie do kolejnego sezonu IGLO zostało wyłączone (sezon #{{ season.number }})

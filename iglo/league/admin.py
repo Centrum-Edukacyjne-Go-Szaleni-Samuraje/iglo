@@ -23,6 +23,7 @@ class PlayerModelAdmin(admin.ModelAdmin):
     list_display = ["nick", "first_name", "last_name", "rank", "auto_join", "user"]
     search_fields = ["nick", "first_name", "last_name", "user__email"]
     list_select_related = ["user"]
+    readonly_fields = ["igor", "igor_history"]
 
     def has_delete_permission(self, request, obj=None):
         return False

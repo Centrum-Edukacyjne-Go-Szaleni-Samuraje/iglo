@@ -14,6 +14,7 @@ from django.views.generic import FormView
 from accounts import texts
 from accounts.forms import RegistrationForm, PasswordResetForm, PasswordAndEmailChangeForm
 from accounts.models import User
+from league.igor import estimate_igor_from_gor
 from league.models import Player
 
 
@@ -26,12 +27,14 @@ class RegistrationView(FormView):
         user = User.objects.create_user(
             email=form.cleaned_data["email"], password=form.cleaned_data["password"]
         )
+        rank = form.cleaned_data["rank"]
         Player.objects.create(
             user=user,
             nick=form.cleaned_data["nick"],
             first_name=form.cleaned_data["first_name"],
             last_name=form.cleaned_data["last_name"],
-            rank=form.cleaned_data["rank"],
+            rank=rank,
+            igor=estimate_igor_from_gor(rank),
         )
         messages.add_message(
             self.request,

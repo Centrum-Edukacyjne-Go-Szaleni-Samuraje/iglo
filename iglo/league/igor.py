@@ -6,7 +6,11 @@ from rest_framework_extensions.mixins import NestedViewSetMixin
 from rest_framework.renderers import JSONRenderer
 from rest_framework_extensions.routers import ExtendedDefaultRouter
 
+from typing import Optional
+
 from django.conf import settings
+from django.db.models import Avg, F
+from django.db.models.functions import Abs
 from league.models import Game, WinType, Player
 
 import accurating
@@ -93,3 +97,46 @@ def recalculate_igor():
             # print()
 
     Player.objects.bulk_update(to_update, fields=['igor', 'igor_history'])
+
+
+def estimate_igor_from_gor(
+    gor: Optional[int],
+    window: int = 100,
+    penalty: int = 100,
+    nearest_fallback_count: int = 5,
+) -> Optional[int]:
+    """
+    Estimate an initial IGoR for a newly registered player based on other players
+    in a similar GoR (`rank`) range, minus `penalty` (default 100).
+
+    Prefers players with a real calculated IGoR (non-empty `igor_history`) so
+    repeated registrations don't compound the `-penalty` offset; falls back to any
+    players with both `rank` and `igor` if none have `igor_history`.
+    If no players fall within `[gor - window, gor + window]`, uses the average of
+    the `nearest_fallback_count` closest players by GoR.
+    """
+    if gor is None:
+        return None
+
+    base_qs = Player.objects.filter(rank__isnull=False, igor__isnull=False)
+    established_qs = base_qs.exclude(igor_history__isnull=True).exclude(igor_history=[])
+    reference_qs = established_qs if established_qs.exists() else base_qs
+
+    in_range_avg = reference_qs.filter(
+        rank__gte=gor - window,
+        rank__lte=gor + window,
+    ).aggregate(avg_igor=Avg("igor"))["avg_igor"]
+
+    if in_range_avg is not None:
+        return round(in_range_avg) - penalty
+
+    nearest_igors = list(
+        reference_qs.annotate(rank_diff=Abs(F("rank") - gor))
+        .order_by("rank_diff", "id")
+        .values_list("igor", flat=True)[:nearest_fallback_count]
+    )
+    if not nearest_igors:
+        return None
+
+    return round(sum(nearest_igors) / len(nearest_igors)) - penalty
+

@@ -187,6 +187,9 @@ class Season(models.Model):
             Member.objects.bulk_update(members_to_update, ["final_order"])
         self.state = SeasonState.FINISHED
         self.save()
+        from league.services.walkover_autojoin import disable_autojoin_for_walkovers
+
+        disable_autojoin_for_walkovers(season=self)
 
     def validate_state(self, state: SeasonState) -> None:
         if self.state != state:
@@ -797,7 +800,7 @@ class Player(models.Model):
     egd_approval = models.BooleanField(default=False)
     availability = models.TextField(blank=True)
     is_supporter = models.BooleanField(default=False)
-    country = CountryField()
+    country = CountryField(blank=True)
     club = models.CharField(max_length=4, blank=True, validators=[MinLengthValidator(4)])
 
     def __str__(self) -> str:

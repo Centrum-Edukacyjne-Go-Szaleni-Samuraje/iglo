@@ -250,6 +250,6 @@ class MissingOgsIdFilterTests(TestCase):
             ("no_ogs", {p_no_ogs.id}),
         ]:
             request = rf.get("/", {"ogs_id_status": value})
-            f = MissingOgsIdFilter(request, {"ogs_id_status": value}, Player, model_admin)
+            f = MissingOgsIdFilter(request, dict(request.GET.lists()), Player, model_admin)
             qs = f.queryset(request, Player.objects.all())
             self.assertEqual(set(qs.values_list("id", flat=True)), expected)

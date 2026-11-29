@@ -52,6 +52,24 @@
             {% if object.season.state != "draft" %}
                 <div class="d-flex justify-content-center">
                     <div class="d-flex flex-column mb-4 mw-100">
+                        <div id="group-table-controls" class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 d-none">
+                            <div class="small text-muted">
+                                <i class="fas fa-mouse-pointer me-1"></i>{% translate "Kliknij wiersz gracza, aby podświetlić jego przeciwników." %}
+                            </div>
+                            <button type="button" id="toggle-my-games-btn" class="btn btn-sm btn-outline-primary d-none">
+                                <i class="fas fa-compress-alt me-1"></i><span>{% translate "Pokaż tylko moje gry" %}</span>
+                            </button>
+                        </div>
+                        <div id="collapsed-table-banner" class="alert alert-info py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 d-none" role="status">
+                            <div>
+                                <i class="fas fa-filter me-1"></i>
+                                <strong>{% translate "Tabela zwinięta" %}</strong> —
+                                <span id="collapsed-table-summary"></span>
+                            </div>
+                            <button type="button" id="expand-full-table-btn" class="btn btn-sm btn-primary">
+                                <i class="fas fa-expand-alt me-1"></i>{% translate "Pokaż całą tabelę" %}
+                            </button>
+                        </div>
                         <div class="table-responsive">
                             <table class="group-table">
                                 {% if object.type == "round_robin" %}
@@ -73,14 +91,15 @@
                                     </thead>
                                     <tbody>
                                         {% for position, member, results in object.results_table %}
-                                            <tr class="group-table__row group-table__row--result-{{ member.result.value.lower }}"
-                                                data-position="{{ position }}">
+                                            <tr class="group-table__row group-table__row--result-{{ member.result.value.lower }}{% if user.is_authenticated and user.player and user.player.id == member.player_id %} group-table__row--current-user{% endif %}"
+                                                data-position="{{ position }}"
+                                                data-is-current-user="{% if user.is_authenticated and user.player and user.player.id == member.player_id %}true{% else %}false{% endif %}">
                                                 <td>{{ position }}</td>
                                                 <td class="group-table__header group-table__cell-name">
                                                     {% include "league/includes/player_badge.html" with player=member.player member=member %}
                                                 </td>
                                                 {% for result, url in results %}
-                                                    <td class="group-table__cell-result{% if "+" in result %} group-table__result--win{% endif %}">
+                                                    <td class="group-table__cell-result{% if "+" in result %} group-table__result--win{% elif "-" in result %} group-table__result--lose{% elif "?" in result %} group-table__result--pending{% elif "X" in result %} group-table__result--no-result{% elif "=" in result %} group-table__result--bye{% endif %}">
                                                         <a class="group-table__result-link" data-result="{{ result }}"
                                                            href="{{ url }}">{{ result }}</a>
                                                     </td>
@@ -115,14 +134,15 @@
                                     </thead>
                                     <tbody>
                                         {% for position, member, results in object.results_table %}
-                                            <tr class="group-table__row group-table__row--result-{{ member.result.value.lower }}"
-                                                data-position="{{ position }}">
+                                            <tr class="group-table__row group-table__row--result-{{ member.result.value.lower }}{% if user.is_authenticated and user.player and user.player.id == member.player_id %} group-table__row--current-user{% endif %}"
+                                                data-position="{{ position }}"
+                                                data-is-current-user="{% if user.is_authenticated and user.player and user.player.id == member.player_id %}true{% else %}false{% endif %}">
                                                 <td>{{ forloop.counter }}</td>
                                                 <td class="group-table__header group-table__cell-name">
                                                     {% include "league/includes/player_badge.html" with player=member.player member=member %}
                                                 </td>
                                                 {% for result, url in results %}
-                                                    <td class="group-table__cell-result{% if "+" in result %} group-table__result--win{% endif %}">
+                                                    <td class="group-table__cell-result{% if "+" in result %} group-table__result--win{% elif "-" in result %} group-table__result--lose{% elif "?" in result %} group-table__result--pending{% elif "X" in result %} group-table__result--no-result{% elif "=" in result %} group-table__result--bye{% endif %}">
                                                         <a class="group-table__result-link" data-result="{{ result }}"
                                                            href="{{ url }}">{{ result }}</a>
                                                     </td>
@@ -161,14 +181,15 @@
                                     </thead>
                                     <tbody>
                                         {% for position, member, results in object.results_table %}
-                                            <tr class="group-table__row group-table__row--result-{{ member.result.value.lower }}"
-                                                data-position="{{ position }}">
+                                            <tr class="group-table__row group-table__row--result-{{ member.result.value.lower }}{% if user.is_authenticated and user.player and user.player.id == member.player_id %} group-table__row--current-user{% endif %}"
+                                                data-position="{{ position }}"
+                                                data-is-current-user="{% if user.is_authenticated and user.player and user.player.id == member.player_id %}true{% else %}false{% endif %}">
                                                 <td>{{ forloop.counter }}</td>
                                                 <td class="group-table__header group-table__cell-name">
                                                     {% include "league/includes/player_badge.html" with player=member.player member=member %}
                                                 </td>
                                                 {% for result, url in results %}
-                                                    <td class="group-table__cell-result{% if "+" in result %} group-table__result--win{% endif %}">
+                                                    <td class="group-table__cell-result{% if "+" in result %} group-table__result--win{% elif "-" in result %} group-table__result--lose{% elif "?" in result %} group-table__result--pending{% elif "X" in result %} group-table__result--no-result{% elif "=" in result %} group-table__result--bye{% endif %}">
                                                         <a class="group-table__result-link" data-result="{{ result }}"
                                                            href="{{ url }}">{{ result }}</a>
                                                     </td>
@@ -290,34 +311,196 @@
     <script>
         function toggle_collapse(event) {
             event.stopPropagation();
-            element_id = event.target.getAttribute('data-target');
+            const element_id = event.target.getAttribute('data-target');
             document.getElementById(element_id).classList.toggle('show');
-            icon_id = 'collapse-' + element_id;
+            const icon_id = 'collapse-' + element_id;
             document.getElementById(icon_id).classList.toggle('fa-chevron-down');
             document.getElementById(icon_id).classList.toggle('fa-chevron-up');
         }
 
-        function toggleRowHighlight(event, highlight) {
-            const result = event.target.getAttribute('data-result');
-            if (result) {
-                const position = result.slice(0, -1);
-                const row = document.querySelector(`.group-table__row[data-position="${position}"]`)
-                if (highlight) {
-                    row.classList.add('group-table__row--highlighted');
+        (function initGroupTableInteractions() {
+            const rows = Array.from(document.querySelectorAll('.group-table__row'));
+            if (!rows.length) {
+                return;
+            }
+
+            const rowByPosition = new Map();
+            rows.forEach((row) => {
+                rowByPosition.set(row.getAttribute('data-position'), row);
+            });
+
+            const HIGHLIGHT_CLASSES = [
+                'group-table__row--highlighted',
+                'group-table__row--selected',
+                'group-table__row--opp-win',
+                'group-table__row--opp-lose',
+                'group-table__row--opp-pending',
+                'group-table__row--opp-no-result',
+            ];
+
+            let selectedPosition = null;
+            let isCollapsedToMyGames = false;
+
+            const controlsEl = document.getElementById('group-table-controls');
+            const toggleBtn = document.getElementById('toggle-my-games-btn');
+            const bannerEl = document.getElementById('collapsed-table-banner');
+            const bannerSummaryEl = document.getElementById('collapsed-table-summary');
+            const expandBtn = document.getElementById('expand-full-table-btn');
+            const currentUserRow = rows.find((r) => r.getAttribute('data-is-current-user') === 'true');
+
+            if (controlsEl) {
+                controlsEl.classList.remove('d-none');
+            }
+
+            function parseResultToken(token) {
+                if (!token || token.length < 2) return null;
+                const symbol = token.slice(-1);
+                const position = token.slice(0, -1);
+                if (position === '0' || symbol === '=') return null;
+                return { position, symbol };
+            }
+
+            function getRowOpponents(row) {
+                const opponents = [];
+                row.querySelectorAll('.group-table__result-link').forEach((link) => {
+                    const parsed = parseResultToken(link.getAttribute('data-result'));
+                    if (parsed) {
+                        opponents.push(parsed);
+                    }
+                });
+                return opponents;
+            }
+
+            function outcomeClassForSymbol(symbol) {
+                if (symbol === '+') return 'group-table__row--opp-win';
+                if (symbol === '-') return 'group-table__row--opp-lose';
+                if (symbol === '?') return 'group-table__row--opp-pending';
+                if (symbol === 'X') return 'group-table__row--opp-no-result';
+                return 'group-table__row--highlighted';
+            }
+
+            function clearHighlights() {
+                rows.forEach((row) => {
+                    HIGHLIGHT_CLASSES.forEach((cls) => row.classList.remove(cls));
+                });
+            }
+
+            function highlightPlayerRow(row) {
+                clearHighlights();
+                if (!row) return;
+                row.classList.add('group-table__row--selected');
+                getRowOpponents(row).forEach(({ position, symbol }) => {
+                    const oppRow = rowByPosition.get(position);
+                    if (oppRow) {
+                        oppRow.classList.add(outcomeClassForSymbol(symbol));
+                    }
+                });
+            }
+
+            function setCollapsedMyGames(collapsed) {
+                if (!currentUserRow) return;
+                isCollapsedToMyGames = collapsed;
+                const myPos = currentUserRow.getAttribute('data-position');
+                const opponents = getRowOpponents(currentUserRow);
+                const visiblePositions = new Set([myPos, ...opponents.map((o) => o.position)]);
+
+                if (collapsed) {
+                    rows.forEach((row) => {
+                        const pos = row.getAttribute('data-position');
+                        row.classList.toggle('d-none', !visiblePositions.has(pos));
+                    });
+                    selectedPosition = myPos;
+                    highlightPlayerRow(currentUserRow);
+
+                    if (bannerEl && bannerSummaryEl) {
+                        bannerSummaryEl.textContent =
+                            '{% translate "pokazano tylko Twoje gry" %} (' +
+                            visiblePositions.size +
+                            ' {% translate "z" %} ' +
+                            rows.length +
+                            ' {% translate "graczy, z zachowaniem pozycji z tabeli ogólnej" %}).';
+                        bannerEl.classList.remove('d-none');
+                    }
+                    if (toggleBtn) {
+                        toggleBtn.classList.add('active');
+                        toggleBtn.querySelector('span').textContent = '{% translate "Pokaż całą tabelę" %}';
+                    }
                 } else {
-                    row.classList.remove('group-table__row--highlighted');
+                    rows.forEach((row) => row.classList.remove('d-none'));
+                    selectedPosition = null;
+                    clearHighlights();
+                    if (bannerEl) {
+                        bannerEl.classList.add('d-none');
+                    }
+                    if (toggleBtn) {
+                        toggleBtn.classList.remove('active');
+                        toggleBtn.querySelector('span').textContent = '{% translate "Pokaż tylko moje gry" %}';
+                    }
                 }
             }
-        }
 
-        document.querySelectorAll('.group-table__result-link').forEach(function (item) {
-            item.addEventListener('mouseover', function (event) {
-                toggleRowHighlight(event, true);
-            });
-            item.addEventListener('mouseleave', function (event) {
-                toggleRowHighlight(event, false);
-            });
-        });
+            if (currentUserRow && toggleBtn) {
+                toggleBtn.classList.remove('d-none');
+                toggleBtn.addEventListener('click', () => {
+                    setCollapsedMyGames(!isCollapsedToMyGames);
+                });
+            }
 
+            if (expandBtn) {
+                expandBtn.addEventListener('click', () => {
+                    setCollapsedMyGames(false);
+                });
+            }
+
+            rows.forEach((row) => {
+                row.addEventListener('click', (event) => {
+                    if (event.target.closest('a, button')) {
+                        return;
+                    }
+                    const pos = row.getAttribute('data-position');
+                    if (selectedPosition === pos && !isCollapsedToMyGames) {
+                        selectedPosition = null;
+                        clearHighlights();
+                    } else {
+                        selectedPosition = pos;
+                        highlightPlayerRow(row);
+                    }
+                });
+            });
+
+            document.querySelectorAll('.group-table__result-link').forEach((link) => {
+                link.addEventListener('mouseover', (event) => {
+                    if (selectedPosition !== null) return;
+                    const parsed = parseResultToken(event.target.getAttribute('data-result'));
+                    if (parsed) {
+                        const oppRow = rowByPosition.get(parsed.position);
+                        if (oppRow) {
+                            oppRow.classList.add(outcomeClassForSymbol(parsed.symbol));
+                        }
+                    }
+                });
+                link.addEventListener('mouseleave', (event) => {
+                    if (selectedPosition !== null) return;
+                    const parsed = parseResultToken(event.target.getAttribute('data-result'));
+                    if (parsed) {
+                        const oppRow = rowByPosition.get(parsed.position);
+                        if (oppRow) {
+                            HIGHLIGHT_CLASSES.forEach((cls) => oppRow.classList.remove(cls));
+                        }
+                    }
+                });
+            });
+
+            document.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape') {
+                    if (isCollapsedToMyGames) {
+                        setCollapsedMyGames(false);
+                    } else if (selectedPosition !== null) {
+                        selectedPosition = null;
+                        clearHighlights();
+                    }
+                }
+            });
+        })();
     </script>
 {% endblock %}

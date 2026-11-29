@@ -19,9 +19,31 @@ class SeasonModelAdmin(admin.ModelAdmin):
         return False
 
 
+class MissingOgsIdFilter(admin.SimpleListFilter):
+    title = "OGS ID"
+    parameter_name = "ogs_id_status"
+
+    def lookups(self, request, model_admin):
+        return (
+            ("missing_id", "Ma nick OGS, brak OGS ID"),
+            ("has_id", "Ma OGS ID"),
+            ("no_ogs", "Brak konta OGS"),
+        )
+
+    def queryset(self, request, queryset):
+        if self.value() == "missing_id":
+            return queryset.filter(ogs_id__isnull=True).exclude(ogs_username__isnull=True).exclude(ogs_username="")
+        if self.value() == "has_id":
+            return queryset.filter(ogs_id__isnull=False)
+        if self.value() == "no_ogs":
+            return queryset.filter(ogs_username__isnull=True) | queryset.filter(ogs_username="")
+        return queryset
+
+
 class PlayerModelAdmin(admin.ModelAdmin):
-    list_display = ["nick", "first_name", "last_name", "rank", "auto_join", "user"]
-    search_fields = ["nick", "first_name", "last_name", "user__email"]
+    list_display = ["nick", "first_name", "last_name", "rank", "ogs_username", "ogs_id", "auto_join", "user"]
+    list_filter = [MissingOgsIdFilter, "auto_join"]
+    search_fields = ["nick", "first_name", "last_name", "ogs_username", "user__email"]
     list_select_related = ["user"]
     readonly_fields = ["igor", "igor_history"]
 

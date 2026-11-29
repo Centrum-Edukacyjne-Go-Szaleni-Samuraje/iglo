@@ -1,3 +1,4 @@
+import logging
 import re
 
 from django import forms
@@ -8,6 +9,9 @@ from django.utils.translation import gettext_lazy as _
 
 from league import texts
 from league.models import Game, Member, PairingType, Player, WinType
+from league.utils.ogs import OGSException, OGSPlayerNotFoundError, get_player_data
+
+logger = logging.getLogger("league")
 
 
 class PrepareSeasonForm(forms.Form):
@@ -142,6 +146,13 @@ class GameResultUpdateTeacherForm(GameResultUpdateRefereeForm):
 
 
 class PlayerUpdateForm(forms.ModelForm):
+    ogs_username = forms.CharField(
+        max_length=128,
+        required=False,
+        label=texts.OGS_USERNAME_LABEL,
+        help_text=texts.OGS_USERNAME_HELP_TEXT,
+    )
+
     class Meta:
         model = Player
         fields = [
@@ -183,6 +194,11 @@ class PlayerUpdateForm(forms.ModelForm):
             "availability": forms.Textarea(attrs={"rows": 3}),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._resolved_ogs_data = None
+        self._clear_ogs_data = False
+
     def clean_nick(self):
         nick = self.cleaned_data["nick"]
         if (
@@ -192,3 +208,46 @@ class PlayerUpdateForm(forms.ModelForm):
         ):
             raise forms.ValidationError(texts.NICK_ERROR)
         return nick
+
+    def clean_ogs_username(self):
+        ogs_username = (self.cleaned_data.get("ogs_username") or "").strip()
+        if not ogs_username:
+            self._clear_ogs_data = True
+            return ""
+
+        previous_username = (self.instance.ogs_username or "").strip()
+        username_changed = ogs_username != previous_username
+
+        if not username_changed and self.instance.ogs_id:
+            return ogs_username
+
+        try:
+            player_data = get_player_data(ogs_username)
+            self._resolved_ogs_data = player_data
+            resolved_username = player_data.get("username") or ogs_username
+            if len(resolved_username) > Player._meta.get_field("ogs_username").max_length:
+                raise forms.ValidationError(texts.OGS_PLAYER_NOT_FOUND_ERROR)
+            return resolved_username
+        except OGSPlayerNotFoundError:
+            raise forms.ValidationError(texts.OGS_PLAYER_NOT_FOUND_ERROR)
+        except OGSException as err:
+            logger.warning("Could not resolve OGS username '%s' during profile update: %s", ogs_username, err)
+            if len(ogs_username) > Player._meta.get_field("ogs_username").max_length:
+                raise forms.ValidationError(texts.OGS_PLAYER_NOT_FOUND_ERROR)
+            if username_changed:
+                self._clear_ogs_data = True
+            return ogs_username
+
+    def save(self, commit=True):
+        player = super().save(commit=False)
+        if self._resolved_ogs_data is not None:
+            player.ogs_id = self._resolved_ogs_data["id"]
+            player.ogs_rating = self._resolved_ogs_data["rating"]
+            player.ogs_deviation = self._resolved_ogs_data["deviation"]
+        elif self._clear_ogs_data:
+            player.ogs_id = None
+            player.ogs_rating = None
+            player.ogs_deviation = None
+        if commit:
+            player.save()
+        return player

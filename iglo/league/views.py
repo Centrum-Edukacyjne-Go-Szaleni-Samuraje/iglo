@@ -83,6 +83,9 @@ class SeasonDetailView(UserRoleRequiredForModify, DetailView):
         elif "action-finish-season" in request.POST:
             try:
                 self.object.finish()
+                triggering_user_email = request.user.email if hasattr(request.user, "email") else None
+                tasks.update_gor.delay(triggering_user_email=triggering_user_email)
+                tasks.update_ogs_data.delay(triggering_user_email=triggering_user_email)
             except GamesWithoutResultError:
                 messages.add_message(
                     request=request,

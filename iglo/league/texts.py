@@ -5,6 +5,8 @@ from django.utils.translation import gettext_lazy as _
 format_html = lazy(format_html, str)
 
 OGS_USERNAME_LABEL = _("Konto OGS")
+OGS_USERNAME_HELP_TEXT = _("Wpisz swój nick na OGS lub wklej link do profilu (np. https://online-go.com/player/12345).")
+OGS_PLAYER_NOT_FOUND_ERROR = _("Nie znaleziono gracza o takim nicku na OGS. Sprawdź pisownię lub wklej link do swojego profilu OGS.")
 KGS_USERNAME_LABEL = _("Konto KGS")
 RANK_LABEL = _("Ranking")
 EGD_PIN_LABEL = _("Pin EGD")

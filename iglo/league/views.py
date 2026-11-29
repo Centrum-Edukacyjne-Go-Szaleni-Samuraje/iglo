@@ -3,7 +3,7 @@ import datetime
 
 from django.conf import settings
 from django.contrib import messages
-from django.db.models import Count, Exists, OuterRef, Q
+from django.db.models import Count, Exists, F, OuterRef, Q
 from django.http import HttpResponse, Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
@@ -655,25 +655,82 @@ class GameUpdateView(UserRoleRequired, GameDetailView, UpdateView):
 
 class PlayersListView(ListView):
     model = Player
-    paginate_by = 30
+    paginate_by = 50
+
+    SORT_OPTIONS = {
+        "igor": (F("igor").asc(nulls_last=True), "-seasons", "nick"),
+        "-igor": (F("igor").desc(nulls_last=True), "-seasons", "nick"),
+        "rank": (F("rank").asc(nulls_last=True), "-seasons", "nick"),
+        "-rank": (F("rank").desc(nulls_last=True), "-seasons", "nick"),
+        "ogs_rating": (F("ogs_rating").asc(nulls_last=True), "-seasons", "nick"),
+        "-ogs_rating": (F("ogs_rating").desc(nulls_last=True), "-seasons", "nick"),
+        "seasons": ("seasons", F("igor").desc(nulls_last=True), "nick"),
+        "-seasons": ("-seasons", F("igor").desc(nulls_last=True), "nick"),
+        "nick": ("nick",),
+        "-nick": ("-nick",),
+    }
+    DEFAULT_SORT = "-igor"
+
+    def _get_sort(self) -> str:
+        sort = self.request.GET.get("sort", self.DEFAULT_SORT)
+        return sort if sort in self.SORT_OPTIONS else self.DEFAULT_SORT
 
     def get_queryset(self):
         queryset = (
             super()
             .get_queryset()
             .filter(memberships__isnull=False)
-            .annotate(seasons=Count("memberships"))
-            .order_by("-seasons", "-rank", "nick")
-            .distinct()
+            .annotate(seasons=Count("memberships", distinct=True))
         )
-        keyword = self.request.GET.get("keyword")
+        keyword = (self.request.GET.get("keyword") or "").strip()
         if keyword:
-            queryset = queryset.filter(nick__icontains=keyword)
-        return queryset
+            queryset = queryset.filter(Q(nick__icontains=keyword) | Q(ogs_username__icontains=keyword))
+
+        if self.request.GET.get("active") == "1":
+            active_season = (
+                Season.objects.filter(state__in=[SeasonState.IN_PROGRESS, SeasonState.DRAFT])
+                .order_by("-number")
+                .first()
+                or Season.objects.order_by("-number").first()
+            )
+            if active_season:
+                queryset = queryset.filter(memberships__group__season=active_season)
+
+        country = (self.request.GET.get("country") or "").strip().upper()
+        if country:
+            queryset = queryset.filter(country=country)
+
+        club = (self.request.GET.get("club") or "").strip()
+        if club:
+            queryset = queryset.filter(club__iexact=club)
+
+        sort = self._get_sort()
+        return queryset.order_by(*self.SORT_OPTIONS[sort])
 
     def get_context_data(self, *, object_list=None, **kwargs):
+        current_sort = self._get_sort()
+        sort_next = {
+            "igor": "igor" if current_sort == "-igor" else "-igor",
+            "rank": "rank" if current_sort == "-rank" else "-rank",
+            "ogs_rating": "ogs_rating" if current_sort == "-ogs_rating" else "-ogs_rating",
+            "seasons": "seasons" if current_sort == "-seasons" else "-seasons",
+            "nick": "-nick" if current_sort == "nick" else "nick",
+        }
+        available_countries = (
+            Player.objects.filter(memberships__isnull=False)
+            .exclude(country="")
+            .values_list("country", flat=True)
+            .distinct()
+            .order_by("country")
+        )
         return super().get_context_data(object_list=object_list, **kwargs) | {
-            "keyword": self.request.GET.get("keyword", "")
+            "keyword": self.request.GET.get("keyword", ""),
+            "active_only": self.request.GET.get("active") == "1",
+            "country": self.request.GET.get("country", ""),
+            "club": self.request.GET.get("club", ""),
+            "current_sort": current_sort,
+            "sort_next": sort_next,
+            "available_countries": list(available_countries),
         }
 
 

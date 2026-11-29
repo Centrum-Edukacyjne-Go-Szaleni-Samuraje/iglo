@@ -57,16 +57,16 @@
                                 <i class="fas fa-mouse-pointer me-1"></i>{% translate "Kliknij wiersz gracza, aby podświetlić jego przeciwników." %}
                             </div>
                             <button type="button" id="toggle-my-games-btn" class="btn btn-sm btn-outline-primary d-none">
-                                <i class="fas fa-compress-alt me-1"></i><span>{% translate "Pokaż tylko moje gry" %}</span>
+                                <i class="fas fa-compress-alt me-1"></i>{% translate "Pokaż tylko moje gry" %}
                             </button>
                         </div>
-                        <div id="collapsed-table-banner" class="alert alert-info py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 d-none" role="status">
-                            <div>
+                        <div id="collapsed-table-banner" class="alert alert-info py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-3 mb-2 d-none" role="status">
+                            <div class="small">
                                 <i class="fas fa-filter me-1"></i>
                                 <strong>{% translate "Tabela zwinięta" %}</strong> —
                                 <span id="collapsed-table-summary"></span>
                             </div>
-                            <button type="button" id="expand-full-table-btn" class="btn btn-sm btn-primary">
+                            <button type="button" id="expand-full-table-btn" class="btn btn-sm btn-primary text-nowrap">
                                 <i class="fas fa-expand-alt me-1"></i>{% translate "Pokaż całą tabelę" %}
                             </button>
                         </div>
@@ -412,18 +412,17 @@
                     selectedPosition = myPos;
                     highlightPlayerRow(currentUserRow);
 
+                    if (controlsEl) {
+                        controlsEl.classList.add('d-none');
+                    }
                     if (bannerEl && bannerSummaryEl) {
                         bannerSummaryEl.textContent =
                             '{% translate "pokazano tylko Twoje gry" %} (' +
                             visiblePositions.size +
-                            ' {% translate "z" %} ' +
+                            ' / ' +
                             rows.length +
-                            ' {% translate "graczy, z zachowaniem pozycji z tabeli ogólnej" %}).';
+                            ')';
                         bannerEl.classList.remove('d-none');
-                    }
-                    if (toggleBtn) {
-                        toggleBtn.classList.add('active');
-                        toggleBtn.querySelector('span').textContent = '{% translate "Pokaż całą tabelę" %}';
                     }
                 } else {
                     rows.forEach((row) => row.classList.remove('d-none'));
@@ -432,9 +431,8 @@
                     if (bannerEl) {
                         bannerEl.classList.add('d-none');
                     }
-                    if (toggleBtn) {
-                        toggleBtn.classList.remove('active');
-                        toggleBtn.querySelector('span').textContent = '{% translate "Pokaż tylko moje gry" %}';
+                    if (controlsEl) {
+                        controlsEl.classList.remove('d-none');
                     }
                 }
             }
@@ -442,8 +440,9 @@
             if (currentUserRow && toggleBtn) {
                 toggleBtn.classList.remove('d-none');
                 toggleBtn.addEventListener('click', () => {
-                    setCollapsedMyGames(!isCollapsedToMyGames);
+                    setCollapsedMyGames(true);
                 });
+                setCollapsedMyGames(true);
             }
 
             if (expandBtn) {

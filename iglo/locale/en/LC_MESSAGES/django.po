@@ -1065,10 +1065,8 @@ msgstr "SOS"
 
 #: iglo/templates/league/group_detail.html:100
 #: iglo/templates/league/group_detail.html:140
-#, fuzzy
-#| msgid "Edycja"
 msgid "Pozycja"
-msgstr "Edit"
+msgstr "Position"
 
 #: iglo/templates/league/group_detail.html:147
 msgid "MMS"
@@ -2143,3 +2141,168 @@ msgstr "Finished"
 #~ "<strong>September 19, 2022</strong>. We encourage you to register now by "
 #~ "creating an account on our website or selecting the <em>\"Join "
 #~ "automatically\"</em> option in your profile settings."
+
+
+#: iglo/templates/league/group_detail.html
+msgid "Kliknij wiersz gracza, aby podświetlić jego przeciwników."
+msgstr "Click a player row to highlight their opponents."
+
+msgid "Pokaż tylko moje gry"
+msgstr "Show only my games"
+
+msgid "Tabela zwinięta"
+msgstr "Collapsed view"
+
+msgid "Pokaż całą tabelę"
+msgstr "Show full table"
+
+msgid "pokazano tylko Twoje gry"
+msgstr "showing only your games"
+
+#: iglo/templates/league/player_list.html
+msgid "Szukaj po nicku lub OGS..."
+msgstr "Search by nick or OGS..."
+
+msgid "Wszystkie kraje"
+msgstr "All countries"
+
+msgid "Klub (np. Wars)"
+msgstr "Club (e.g. Wars)"
+
+msgid "Tylko aktywni"
+msgstr "Active only"
+
+msgid "Filtruj"
+msgstr "Filter"
+
+msgid "Wyczyść"
+msgstr "Clear"
+
+#: iglo/league/texts.py
+msgid "Wpisz swój nick na OGS lub wklej link do profilu (np. https://online-go.com/player/12345)."
+msgstr "Enter your OGS username or paste your profile link (e.g. https://online-go.com/player/12345)."
+
+msgid "Nie znaleziono gracza o takim nicku na OGS. Sprawdź pisownię lub wklej link do swojego profilu OGS."
+msgstr "No OGS player found with this username. Check the spelling or paste a link to your OGS profile."
+
+#: iglo/league/models.py
+msgid "Oczekuje na odpowiedź"
+msgstr "Awaiting response"
+
+msgid "Zaakceptowana"
+msgstr "Accepted"
+
+msgid "Odrzucona (kontroferta)"
+msgstr "Countered"
+
+msgid "Utrzymano obecny termin"
+msgstr "Current time kept"
+
+msgid "Anulowana"
+msgstr "Cancelled"
+
+#: iglo/league/forms.py
+msgid "Proponowany termin #1"
+msgstr "Proposed time #1"
+
+msgid "Proponowany termin #2 (opcjonalnie)"
+msgstr "Proposed time #2 (optional)"
+
+msgid "Proponowany termin #3 (opcjonalnie)"
+msgstr "Proposed time #3 (optional)"
+
+msgid "Krótka notatka (opcjonalnie)"
+msgstr "Short note (optional)"
+
+msgid "np. mogę też +/- 30 min"
+msgstr "e.g. flexible +/- 30 min"
+
+#: iglo/templates/league/game_detail.html
+msgid "Umawianie terminu gry"
+msgstr "Game scheduling"
+
+msgid "zaproponował(a) następujące terminy"
+msgstr "proposed the following times"
+
+#, python-format
+msgid "Propozycja wysłana co najmniej %(days)s dni przed terminem gry — brak odpowiedzi skutkuje przegraną walkowerem, jeśli gra nie zostanie rozegrana."
+msgstr "Proposal sent at least %(days)s days before the game — leaving it unanswered results in a walkover loss if the game is not played."
+
+#, python-format
+msgid "Propozycja wysłana mniej niż %(days)s dni przed terminem gry — nie zmienia odpowiedzialności za walkowera; przy braku porozumienia obowiązuje obecny termin gry."
+msgstr "Proposal sent less than %(days)s days before the game — it does not change walkover responsibility; if no agreement is reached, the current game time applies."
+
+msgid "Akceptuj"
+msgstr "Accept"
+
+msgid "Odrzuć i zaproponuj inne terminy"
+msgstr "Decline and propose other times"
+
+msgid "Pasuje mi tylko obecny termin"
+msgstr "Only the current time works for me"
+
+msgid "Zaproponuj inne terminy (kontroferta)"
+msgstr "Propose other times (counter-proposal)"
+
+msgid "Wyślij kontrofertę"
+msgstr "Send counter-proposal"
+
+msgid "Poinformujesz przeciwnika, że możesz zagrać wyłącznie w obecnie zaplanowanym terminie"
+msgstr "You will notify your opponent that you can only play at the currently scheduled time"
+
+msgid "Opcjonalna wiadomość dla przeciwnika..."
+msgstr "Optional message for your opponent..."
+
+msgid "Potwierdź obecny termin"
+msgstr "Confirm current time"
+
+msgid "Zaktualizuj propozycję"
+msgstr "Update proposal"
+
+msgid "Anuluj propozycję"
+msgstr "Cancel proposal"
+
+msgid "Zapisz zmiany w propozycji"
+msgstr "Save proposal changes"
+
+#, python-format
+msgid "Zaproponuj przeciwnikowi 1–3 alternatywne terminy. Aby brak odpowiedzi przeciwnika mógł skutkować walkowerem, wyślij propozycję co najmniej %(days)s dni przed aktualnym terminem gry. Przy braku porozumienia obowiązuje obecny termin."
+msgstr "Propose 1–3 alternative times to your opponent. For an unanswered proposal to count as a walkover, send it at least %(days)s days before the current game time. If no agreement is reached, the current time applies."
+
+#, python-format
+msgid "Do aktualnego terminu gry pozostało mniej niż %(days)s dni. Nadal możesz wysłać propozycję, ale nie zmieni ona odpowiedzialności za walkowera."
+msgstr "Less than %(days)s days remain until the current game time. You can still send a proposal, but it will not change walkover responsibility."
+
+msgid "Wyślij propozycję terminów"
+msgstr "Send time proposal"
+
+msgid "Historia propozycji"
+msgstr "Proposal history"
+
+msgid "Wysłano"
+msgstr "Sent"
+
+msgid "Autor"
+msgstr "Author"
+
+msgid "Proponowane terminy"
+msgstr "Proposed times"
+
+msgid "Status"
+msgstr "Status"
+
+msgid "≥3 dni"
+msgstr "≥3 days"
+
+msgid "Odpowiedź"
+msgstr "Response"
+
+#: iglo/templates/league/player_detail.html
+msgid "Odpowiedz na termin"
+msgstr "Respond to time"
+
+msgid "Zmień propozycję"
+msgstr "Edit proposal"
+
+msgid "Umów termin"
+msgstr "Schedule game"

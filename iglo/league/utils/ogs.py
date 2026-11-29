@@ -1,9 +1,17 @@
+import re
 import time
 import requests
 from typing import Optional, Dict, Any, Tuple
 
 
+OGS_PLAYER_URL_REGEX = re.compile(r"https?://(?:www\.)?online-go\.com/(?:player|user/view)/(\d+)/?")
+
+
 class OGSException(Exception):
+    pass
+
+
+class OGSPlayerNotFoundError(OGSException):
     pass
 
 
@@ -28,35 +36,62 @@ def fetch_sgf(sgf_url: str, retries: int = 2, delay: float = 1.0) -> str:
     raise OGSException(f"can not fetch SGF file{status_suffix}")
 
 
+def extract_player_id_from_url(value: str) -> Optional[int]:
+    match = OGS_PLAYER_URL_REGEX.fullmatch(value.strip())
+    if match:
+        return int(match.group(1))
+    return None
+
+
 def get_player_data(username: str) -> Dict[str, Any]:
     """
-    Get complete player data from OGS by username.
+    Get complete player data from OGS by username or profile URL.
 
     Args:
-        username: The OGS username to look up
+        username: The OGS username or profile URL to look up
 
     Returns:
-        A dictionary with player data including ID, rating, and deviation
+        A dictionary with player data including ID, username, rating, and deviation
 
     Raises:
+        OGSPlayerNotFoundError: If the player cannot be found on OGS
         OGSException: If there's an error communicating with the OGS API
     """
+    cleaned = username.strip()
+    if not cleaned:
+        raise OGSPlayerNotFoundError("Empty OGS username")
+
     try:
-        # First get the player ID
-        response = requests.get(f"https://online-go.com/api/v1/players?username={username}")
-        response.raise_for_status()
+        player_id = extract_player_id_from_url(cleaned)
 
-        data = response.json()
-        if data.get('count', 0) == 0 or not data.get('results'):
-            raise OGSException(f"Player '{username}' not found")
+        if player_id is None:
+            response = requests.get(
+                "https://online-go.com/api/v1/players",
+                params={"username": cleaned},
+                timeout=10,
+            )
+            response.raise_for_status()
 
-        if len(data['results']) != 1:
-            raise OGSException(f"Unexpected result from https://online-go.com/api/v1/players?username={username} :\n{data}")
+            data = response.json()
+            results = data.get("results") or []
+            if data.get("count", 0) == 0 or not results:
+                raise OGSPlayerNotFoundError(f"Player '{cleaned}' not found")
 
-        player_id = data['results'][0]['id']
+            if len(results) == 1:
+                player_id = results[0]["id"]
+            else:
+                exact_matches = [r for r in results if r.get("username", "").lower() == cleaned.lower()]
+                if len(exact_matches) == 1:
+                    player_id = exact_matches[0]["id"]
+                else:
+                    raise OGSException(
+                        f"Unexpected result from https://online-go.com/api/v1/players?username={cleaned} :\n{data}"
+                    )
 
         # Now get the detailed player data
-        response = requests.get(f"https://online-go.com/api/v1/players/{player_id}")
+        response = requests.get(f"https://online-go.com/api/v1/players/{player_id}", timeout=10)
+        if response.status_code == 404:
+            raise OGSPlayerNotFoundError(f"Player ID '{player_id}' not found")
         if response.status_code != 200:
             raise OGSException(f"Failed to fetch player details: HTTP {response.status_code}")
 
@@ -64,19 +99,22 @@ def get_player_data(username: str) -> Dict[str, Any]:
 
         # Extract the rating information
         result = {
-            'id': player_id,
-            'rating': None,
-            'deviation': None,
-            'profile_url': f"https://online-go.com/player/{player_id}"
+            "id": player_id,
+            "username": player_data.get("username") or cleaned,
+            "rating": None,
+            "deviation": None,
+            "profile_url": f"https://online-go.com/player/{player_id}",
         }
 
         # Get the overall rating (not per-speed ratings)
-        if 'ratings' in player_data and 'overall' in player_data['ratings']:
-            result['rating'] = player_data['ratings']['overall'].get('rating')
-            result['deviation'] = player_data['ratings']['overall'].get('deviation')
+        if "ratings" in player_data and "overall" in player_data["ratings"]:
+            result["rating"] = player_data["ratings"]["overall"].get("rating")
+            result["deviation"] = player_data["ratings"]["overall"].get("deviation")
 
         return result
 
+    except OGSException:
+        raise
     except requests.RequestException as e:
         raise OGSException(f"Error communicating with OGS API: {str(e)}")
     except (ValueError, KeyError) as e:

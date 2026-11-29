@@ -3,7 +3,7 @@ import datetime
 
 from django.conf import settings
 from django.contrib import messages
-from django.db.models import Count, Exists, OuterRef, Q
+from django.db.models import Count, Exists, F, OuterRef, Q
 from django.http import HttpResponse, Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
@@ -15,6 +15,7 @@ from accounts.models import UserRole
 from league import texts, tasks
 from league.models import PairingType
 from league.forms import (
+    GameDateProposalForm,
     GameResultUpdateForm,
     PlayerUpdateForm,
     GameResultUpdateRefereeForm,
@@ -25,13 +26,22 @@ from league.models import (
     Season,
     Group,
     Game,
+    GameDateProposal,
     Player,
     Member,
     GamesWithoutResultError,
+    PROPOSAL_MIN_ADVANCE_DAYS,
     WinType,
     AlreadyPlayedGamesError, 
     GroupType,
     WrongSeasonStateError,
+)
+from league.services.date_proposals import (
+    DateProposalError,
+    accept_proposal,
+    cancel_proposal,
+    keep_default_date,
+    propose_or_update_dates,
 )
 from league.models import SeasonState
 from league.permissions import (
@@ -83,6 +93,9 @@ class SeasonDetailView(UserRoleRequiredForModify, DetailView):
         elif "action-finish-season" in request.POST:
             try:
                 self.object.finish()
+                triggering_user_email = request.user.email if hasattr(request.user, "email") else None
+                tasks.update_gor.delay(triggering_user_email=triggering_user_email)
+                tasks.update_ogs_data.delay(triggering_user_email=triggering_user_email)
             except GamesWithoutResultError:
                 messages.add_message(
                     request=request,
@@ -596,7 +609,7 @@ class GameDetailView(DetailView):
     def get_object(self, queryset=None):
         if queryset is None:
             queryset = self.get_queryset()
-        queryset = queryset.select_related("white__player", "black__player")
+        queryset = queryset.select_related("white__player", "black__player", "group__season", "round")
         if "bye_player" in self.kwargs:
             return get_object_or_404(
                 queryset,
@@ -612,6 +625,137 @@ class GameDetailView(DetailView):
             black__player__nick__iexact=self.kwargs["black_player"],
             white__player__nick__iexact=self.kwargs["white_player"],
         )
+
+    def _get_current_member(self, game: Game):
+        user = self.request.user
+        if not user.is_authenticated or not getattr(user, "player", None):
+            return None
+        if game.black and game.black.player_id == user.player.id:
+            return game.black
+        if game.white and game.white.player_id == user.player.id:
+            return game.white
+        return None
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        game = self.object
+        if game.is_bye:
+            return context
+
+        user = self.request.user
+        current_member = self._get_current_member(game)
+        is_participant = current_member is not None
+        is_staff_viewer = user.is_authenticated and (user.has_role(UserRole.REFEREE) or user.is_admin)
+        can_view_proposals = is_participant or is_staff_viewer
+        can_propose_date = is_participant and not game.is_played and game.is_editable_by_player
+
+        active_proposal = None
+        proposal_history = []
+        proposal_form = None
+        if can_view_proposals:
+            proposal_history = list(game.date_proposals.select_related("proposed_by__player").all())
+            active_proposal = game.active_date_proposal
+
+        if can_propose_date:
+            initial = {}
+            if active_proposal and active_proposal.proposed_by_id == current_member.id:
+                for idx, dt in enumerate(active_proposal.proposed_dates[:3], start=1):
+                    initial[f"date_{idx}"] = dt.strftime("%Y-%m-%d %H:%M")
+                initial["note"] = active_proposal.note
+            proposal_form = GameDateProposalForm(game=game, initial=initial)
+
+        is_within_3_days = bool(
+            game.date and (game.date - datetime.datetime.now()) < datetime.timedelta(days=PROPOSAL_MIN_ADVANCE_DAYS)
+        )
+        return context | {
+            "current_member": current_member,
+            "can_view_proposals": can_view_proposals,
+            "can_propose_date": can_propose_date,
+            "active_proposal": active_proposal,
+            "proposal_history": proposal_history,
+            "proposal_form": proposal_form,
+            "is_within_3_days": is_within_3_days,
+            "proposal_min_advance_days": PROPOSAL_MIN_ADVANCE_DAYS,
+        }
+
+
+class GameDateProposalView(View):
+    def _get_game(self, **kwargs) -> Game:
+        return get_object_or_404(
+            Game.objects.select_related("white__player__user", "black__player__user", "group__season", "round"),
+            group__season__number=kwargs["season_number"],
+            group__name__iexact=kwargs["group_name"],
+            black__player__nick__iexact=kwargs["black_player"],
+            white__player__nick__iexact=kwargs["white_player"],
+        )
+
+    def _get_current_member(self, request, game: Game):
+        user = request.user
+        if not user.is_authenticated or not getattr(user, "player", None):
+            return None
+        if game.black and game.black.player_id == user.player.id:
+            return game.black
+        if game.white and game.white.player_id == user.player.id:
+            return game.white
+        return None
+
+    def post(self, request, *args, **kwargs):
+        game = self._get_game(**kwargs)
+        redirect_url = f"{game.get_absolute_url()}#date-proposal"
+        member = self._get_current_member(request, game)
+        if not member:
+            messages.error(request, "Tylko uczestnicy gry mogą zarządzać propozycjami terminu.")
+            return redirect(redirect_url)
+
+        try:
+            if "action-propose-dates" in request.POST:
+                form = GameDateProposalForm(request.POST, game=game)
+                if not form.is_valid():
+                    for field_errors in form.errors.values():
+                        for err in field_errors:
+                            messages.error(request, err)
+                    return redirect(redirect_url)
+                _, action_kind = propose_or_update_dates(
+                    game=game,
+                    proposer=member,
+                    proposed_dates=form.get_proposed_dates(),
+                    note=form.cleaned_data.get("note", ""),
+                )
+                if action_kind == "updated":
+                    messages.success(request, "Zaktualizowano Twoją propozycję terminów.")
+                elif action_kind == "countered":
+                    messages.success(request, "Wysłano kontrofertę z nowymi terminami.")
+                else:
+                    messages.success(request, "Wysłano propozycję nowych terminów do przeciwnika.")
+
+            elif "action-accept-proposal" in request.POST:
+                proposal = get_object_or_404(GameDateProposal, id=request.POST.get("proposal_id"), game=game)
+                try:
+                    date_index = int(request.POST.get("chosen_date_index", -1))
+                    chosen_date = proposal.proposed_dates[date_index]
+                except (ValueError, IndexError, TypeError):
+                    raise DateProposalError("Nieprawidłowy wybór terminu.")
+                accept_proposal(proposal=proposal, responder=member, chosen_date=chosen_date)
+                messages.success(request, f"Zaakceptowano nowy termin gry: {chosen_date.strftime('%d/%m/%Y %H:%M')}.")
+
+            elif "action-keep-default-date" in request.POST:
+                proposal = get_object_or_404(GameDateProposal, id=request.POST.get("proposal_id"), game=game)
+                keep_default_date(
+                    proposal=proposal,
+                    responder=member,
+                    response_note=request.POST.get("response_note", ""),
+                )
+                messages.info(request, "Poinformowano przeciwnika, że pasuje Ci tylko obecny termin gry.")
+
+            elif "action-cancel-proposal" in request.POST:
+                proposal = get_object_or_404(GameDateProposal, id=request.POST.get("proposal_id"), game=game)
+                cancel_proposal(proposal=proposal, actor=member)
+                messages.info(request, "Anulowano propozycję terminu.")
+
+        except DateProposalError as err:
+            messages.error(request, str(err))
+
+        return redirect(redirect_url)
 
 
 class GameUpdateView(UserRoleRequired, GameDetailView, UpdateView):
@@ -652,25 +796,82 @@ class GameUpdateView(UserRoleRequired, GameDetailView, UpdateView):
 
 class PlayersListView(ListView):
     model = Player
-    paginate_by = 30
+    paginate_by = 50
+
+    SORT_OPTIONS = {
+        "igor": (F("igor").asc(nulls_last=True), "-seasons", "nick"),
+        "-igor": (F("igor").desc(nulls_last=True), "-seasons", "nick"),
+        "rank": (F("rank").asc(nulls_last=True), "-seasons", "nick"),
+        "-rank": (F("rank").desc(nulls_last=True), "-seasons", "nick"),
+        "ogs_rating": (F("ogs_rating").asc(nulls_last=True), "-seasons", "nick"),
+        "-ogs_rating": (F("ogs_rating").desc(nulls_last=True), "-seasons", "nick"),
+        "seasons": ("seasons", F("igor").desc(nulls_last=True), "nick"),
+        "-seasons": ("-seasons", F("igor").desc(nulls_last=True), "nick"),
+        "nick": ("nick",),
+        "-nick": ("-nick",),
+    }
+    DEFAULT_SORT = "-igor"
+
+    def _get_sort(self) -> str:
+        sort = self.request.GET.get("sort", self.DEFAULT_SORT)
+        return sort if sort in self.SORT_OPTIONS else self.DEFAULT_SORT
 
     def get_queryset(self):
         queryset = (
             super()
             .get_queryset()
             .filter(memberships__isnull=False)
-            .annotate(seasons=Count("memberships"))
-            .order_by("-seasons", "-rank", "nick")
-            .distinct()
+            .annotate(seasons=Count("memberships", distinct=True))
         )
-        keyword = self.request.GET.get("keyword")
+        keyword = (self.request.GET.get("keyword") or "").strip()
         if keyword:
-            queryset = queryset.filter(nick__icontains=keyword)
-        return queryset
+            queryset = queryset.filter(Q(nick__icontains=keyword) | Q(ogs_username__icontains=keyword))
+
+        if self.request.GET.get("active") == "1":
+            active_season = (
+                Season.objects.filter(state__in=[SeasonState.IN_PROGRESS, SeasonState.DRAFT])
+                .order_by("-number")
+                .first()
+                or Season.objects.order_by("-number").first()
+            )
+            if active_season:
+                queryset = queryset.filter(memberships__group__season=active_season)
+
+        country = (self.request.GET.get("country") or "").strip().upper()
+        if country:
+            queryset = queryset.filter(country=country)
+
+        club = (self.request.GET.get("club") or "").strip()
+        if club:
+            queryset = queryset.filter(club__iexact=club)
+
+        sort = self._get_sort()
+        return queryset.order_by(*self.SORT_OPTIONS[sort])
 
     def get_context_data(self, *, object_list=None, **kwargs):
+        current_sort = self._get_sort()
+        sort_next = {
+            "igor": "igor" if current_sort == "-igor" else "-igor",
+            "rank": "rank" if current_sort == "-rank" else "-rank",
+            "ogs_rating": "ogs_rating" if current_sort == "-ogs_rating" else "-ogs_rating",
+            "seasons": "seasons" if current_sort == "-seasons" else "-seasons",
+            "nick": "-nick" if current_sort == "nick" else "nick",
+        }
+        available_countries = (
+            Player.objects.filter(memberships__isnull=False)
+            .exclude(country="")
+            .values_list("country", flat=True)
+            .distinct()
+            .order_by("country")
+        )
         return super().get_context_data(object_list=object_list, **kwargs) | {
-            "keyword": self.request.GET.get("keyword", "")
+            "keyword": self.request.GET.get("keyword", ""),
+            "active_only": self.request.GET.get("active") == "1",
+            "country": self.request.GET.get("country", ""),
+            "club": self.request.GET.get("club", ""),
+            "current_sort": current_sort,
+            "sort_next": sort_next,
+            "available_countries": list(available_countries),
         }
 
 

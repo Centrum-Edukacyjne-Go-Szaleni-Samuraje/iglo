@@ -1,3 +1,4 @@
+import logging
 import re
 
 from django import forms
@@ -8,6 +9,9 @@ from django.utils.translation import gettext_lazy as _
 
 from league import texts
 from league.models import Game, Member, PairingType, Player, WinType
+from league.utils.ogs import OGSException, OGSPlayerNotFoundError, get_player_data
+
+logger = logging.getLogger("league")
 
 
 class PrepareSeasonForm(forms.Form):
@@ -142,6 +146,13 @@ class GameResultUpdateTeacherForm(GameResultUpdateRefereeForm):
 
 
 class PlayerUpdateForm(forms.ModelForm):
+    ogs_username = forms.CharField(
+        max_length=128,
+        required=False,
+        label=texts.OGS_USERNAME_LABEL,
+        help_text=texts.OGS_USERNAME_HELP_TEXT,
+    )
+
     class Meta:
         model = Player
         fields = [
@@ -183,6 +194,11 @@ class PlayerUpdateForm(forms.ModelForm):
             "availability": forms.Textarea(attrs={"rows": 3}),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._resolved_ogs_data = None
+        self._clear_ogs_data = False
+
     def clean_nick(self):
         nick = self.cleaned_data["nick"]
         if (
@@ -192,3 +208,101 @@ class PlayerUpdateForm(forms.ModelForm):
         ):
             raise forms.ValidationError(texts.NICK_ERROR)
         return nick
+
+    def clean_ogs_username(self):
+        ogs_username = (self.cleaned_data.get("ogs_username") or "").strip()
+        if not ogs_username:
+            self._clear_ogs_data = True
+            return ""
+
+        previous_username = (self.instance.ogs_username or "").strip()
+        username_changed = ogs_username != previous_username
+
+        if not username_changed and self.instance.ogs_id:
+            return ogs_username
+
+        try:
+            player_data = get_player_data(ogs_username)
+            self._resolved_ogs_data = player_data
+            resolved_username = player_data.get("username") or ogs_username
+            if len(resolved_username) > Player._meta.get_field("ogs_username").max_length:
+                raise forms.ValidationError(texts.OGS_PLAYER_NOT_FOUND_ERROR)
+            return resolved_username
+        except OGSPlayerNotFoundError:
+            raise forms.ValidationError(texts.OGS_PLAYER_NOT_FOUND_ERROR)
+        except OGSException as err:
+            logger.warning("Could not resolve OGS username '%s' during profile update: %s", ogs_username, err)
+            if len(ogs_username) > Player._meta.get_field("ogs_username").max_length:
+                raise forms.ValidationError(texts.OGS_PLAYER_NOT_FOUND_ERROR)
+            if username_changed:
+                self._clear_ogs_data = True
+            return ogs_username
+
+    def save(self, commit=True):
+        player = super().save(commit=False)
+        if self._resolved_ogs_data is not None:
+            player.ogs_id = self._resolved_ogs_data["id"]
+            player.ogs_rating = self._resolved_ogs_data["rating"]
+            player.ogs_deviation = self._resolved_ogs_data["deviation"]
+        elif self._clear_ogs_data:
+            player.ogs_id = None
+            player.ogs_rating = None
+            player.ogs_deviation = None
+        if commit:
+            player.save()
+        return player
+
+
+class GameDateProposalForm(forms.Form):
+    date_1 = forms.DateTimeField(
+        required=True,
+        label=_("Proponowany termin #1"),
+        input_formats=["%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M", "%d/%m/%Y %H:%M"],
+        widget=forms.TextInput(attrs={"class": "form-control js-proposal-datetime", "autocomplete": "off"}),
+    )
+    date_2 = forms.DateTimeField(
+        required=False,
+        label=_("Proponowany termin #2 (opcjonalnie)"),
+        input_formats=["%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M", "%d/%m/%Y %H:%M"],
+        widget=forms.TextInput(attrs={"class": "form-control js-proposal-datetime", "autocomplete": "off"}),
+    )
+    date_3 = forms.DateTimeField(
+        required=False,
+        label=_("Proponowany termin #3 (opcjonalnie)"),
+        input_formats=["%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M", "%d/%m/%Y %H:%M"],
+        widget=forms.TextInput(attrs={"class": "form-control js-proposal-datetime", "autocomplete": "off"}),
+    )
+    note = forms.CharField(
+        required=False,
+        max_length=255,
+        label=_("Krótka notatka (opcjonalnie)"),
+        widget=forms.TextInput(
+            attrs={
+                "class": "form-control",
+                "placeholder": _("np. mogę też +/- 30 min"),
+            }
+        ),
+    )
+
+    def __init__(self, *args, game: Game, **kwargs):
+        self.game = game
+        super().__init__(*args, **kwargs)
+
+    def clean(self):
+        cleaned_data = super().clean()
+        season = self.game.group.season
+        dates = []
+        for field_name in ("date_1", "date_2", "date_3"):
+            dt = cleaned_data.get(field_name)
+            if dt is None:
+                continue
+            if not (season.start_date <= dt.date() <= season.end_date):
+                self.add_error(field_name, _("Gra musi zostać rozegrana w trakcie trwania sezonu."))
+                continue
+            if dt not in dates:
+                dates.append(dt)
+        cleaned_data["proposed_dates"] = dates
+        return cleaned_data
+
+    def get_proposed_dates(self):
+        return self.cleaned_data.get("proposed_dates", [])

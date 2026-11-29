@@ -12,28 +12,140 @@
                     <li class="breadcrumb-item active" aria-current="page">{% translate "Gracze" %}</li>
                 </ol>
             </nav>
-            <div class="d-sm-flex align-items-baseline justify-content-between mb-3">
-                <h2>{% translate "Gracze" %} ({{ paginator.count }})</h2>
-                <form class="d-flex" method="get">
-                    <div class="input-group">
-                        <input type="text" name="keyword" class="form-control" placeholder="Nick" value="{{ keyword }}">
-                        <button type="submit" class="btn btn-primary"><i class="fa fa-search"></i></button>
-                    </div>
-                </form>
+            <div class="d-flex flex-wrap align-items-baseline justify-content-between mb-3 gap-2">
+                <h2 class="mb-0">{% translate "Gracze" %} ({{ paginator.count }})</h2>
             </div>
+
+            <form method="get" class="card card-body bg-light mb-3 py-2">
+                <input type="hidden" name="sort" value="{{ current_sort }}">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-4">
+                        <input type="text" name="keyword" class="form-control form-control-sm"
+                               placeholder="{% translate 'Szukaj po nicku lub OGS...' %}" value="{{ keyword }}">
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <select name="country" class="form-select form-select-sm" aria-label="{% translate 'Kraj' %}">
+                            <option value="">{% translate "Wszystkie kraje" %}</option>
+                            {% for code in available_countries %}
+                                <option value="{{ code }}" {% if country == code %}selected{% endif %}>{{ code }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <input type="text" name="club" class="form-control form-control-sm" maxlength="4"
+                               placeholder="{% translate 'Klub (np. Wars)' %}" value="{{ club }}">
+                    </div>
+                    <div class="col-auto">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="active" value="1"
+                                   id="filter-active" {% if active_only %}checked{% endif %}>
+                            <label class="form-check-label small" for="filter-active">
+                                {% translate "Tylko aktywni" %}
+                            </label>
+                        </div>
+                    </div>
+                    <div class="col-auto ms-auto d-flex gap-1">
+                        <button type="submit" class="btn btn-sm btn-primary">
+                            <i class="fa fa-search"></i> {% translate "Filtruj" %}
+                        </button>
+                        {% if keyword or active_only or country or club %}
+                            <a href="{% url 'players-list' %}" class="btn btn-sm btn-outline-secondary">
+                                {% translate "Wyczyść" %}
+                            </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </form>
+
             {% if paginator.count == 0 %}
                 <p>{% trans "Brak graczy o podanych kryteriach." %}</p>
             {% else %}
-                <p>{% trans "Kolejność graczy na liście wyznacza liczba rozegranych sezonów." %}</p>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th class="text-muted" style="width: 50px;">#</th>
+                                <th>
+                                    <a href="?{% url_params_copy sort=sort_next.nick page=1 %}" class="text-decoration-none text-dark">
+                                        {% translate "Gracz" %}
+                                        {% if current_sort == "nick" %}<i class="fas fa-sort-up"></i>{% elif current_sort == "-nick" %}<i class="fas fa-sort-down"></i>{% endif %}
+                                    </a>
+                                </th>
+                                <th class="text-end">
+                                    <a href="?{% url_params_copy sort=sort_next.igor page=1 %}" class="text-decoration-none text-dark">
+                                        IGoR
+                                        {% if current_sort == "igor" %}<i class="fas fa-sort-up"></i>{% elif current_sort == "-igor" %}<i class="fas fa-sort-down"></i>{% endif %}
+                                    </a>
+                                </th>
+                                <th class="text-end">
+                                    <a href="?{% url_params_copy sort=sort_next.rank page=1 %}" class="text-decoration-none text-dark">
+                                        EGD GoR
+                                        {% if current_sort == "rank" %}<i class="fas fa-sort-up"></i>{% elif current_sort == "-rank" %}<i class="fas fa-sort-down"></i>{% endif %}
+                                    </a>
+                                </th>
+                                <th>
+                                    <a href="?{% url_params_copy sort=sort_next.ogs_rating page=1 %}" class="text-decoration-none text-dark">
+                                        OGS
+                                        {% if current_sort == "ogs_rating" %}<i class="fas fa-sort-up"></i>{% elif current_sort == "-ogs_rating" %}<i class="fas fa-sort-down"></i>{% endif %}
+                                    </a>
+                                </th>
+                                <th class="text-end">
+                                    <a href="?{% url_params_copy sort=sort_next.seasons page=1 %}" class="text-decoration-none text-dark">
+                                        {% translate "Sezony" %}
+                                        {% if current_sort == "seasons" %}<i class="fas fa-sort-up"></i>{% elif current_sort == "-seasons" %}<i class="fas fa-sort-down"></i>{% endif %}
+                                    </a>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for player in page_obj %}
+                                <tr>
+                                    <td class="text-muted">{{ page_obj.start_index|add:forloop.counter0 }}</td>
+                                    <td>
+                                        <a href="{{ player.get_absolute_url }}">{{ player.nick }}</a>
+                                        {% if player.is_supporter %}
+                                            <i class="fas fa-award player--supporter" data-bs-toggle="tooltip" data-bs-placement="top"
+                                               title="{% translate 'Ten gracz jest patronem IGLO!' %}"></i>
+                                        {% endif %}
+                                        {% if player.egd_approval %}
+                                            <i class="fas fa-globe-europe text-info" style="font-size: 0.8em;" data-bs-toggle="tooltip" data-bs-placement="top"
+                                               title="{% translate 'Ten gracz zgadza się na raportowanie do EGD' %}"></i>
+                                        {% endif %}
+                                        {% if player.club %}
+                                            <span class="badge bg-light text-dark border ms-1">{{ player.club }}</span>
+                                        {% endif %}
+                                        {% if player.country %}
+                                            <span class="badge bg-light text-muted border ms-1">{{ player.country.code }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-end fw-semibold">
+                                        {% if player.igor is not None %}{{ player.igor }}{% else %}<span class="text-muted">-</span>{% endif %}
+                                    </td>
+                                    <td class="text-end">
+                                        {% if player.rank is not None %}{{ player.rank }}{% else %}<span class="text-muted">-</span>{% endif %}
+                                    </td>
+                                    <td>
+                                        {% if player.ogs_username and player.ogs_id %}
+                                            <a href="https://online-go.com/player/{{ player.ogs_id }}" target="_blank">{{ player.ogs_username }}</a>
+                                        {% elif player.ogs_username %}
+                                            {{ player.ogs_username }}
+                                        {% else %}
+                                            <span class="text-muted">-</span>
+                                        {% endif %}
+                                        {% if player.ogs_rating %}
+                                            <small class="text-muted">({{ player.ogs_rating|floatformat:0 }})</small>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-end">{{ player.seasons }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="d-flex justify-content-center">
+                    {% include "includes/pagination.html" %}
+                </div>
             {% endif %}
-            <ul>
-                {% for player in page_obj %}
-                    <li>{% include "league/includes/player_badge.html" with player=player %}</li>
-                {% endfor %}
-            </ul>
-            <div class="d-flex justify-content-center">
-                {% include "includes/pagination.html" %}
-            </div>
         </div>
     </div>
 {% endblock %}

@@ -146,6 +146,23 @@
                                         <div>
                                             {% if not game.is_bye %}
                                                 {% if user.player == game.black.player or user.player == game.white.player %}
+                                                    {% if not game.is_played and game.is_editable_by_player %}
+                                                        {% with active_prop=game.active_date_proposal %}
+                                                            <a href="{{ game.get_absolute_url }}#date-proposal"
+                                                               class="btn {% if active_prop and active_prop.proposed_by.player_id != user.player.id %}btn-warning{% else %}btn-outline-primary{% endif %}">
+                                                                <i class="fas fa-calendar-check"></i>
+                                                                <span class="d-none d-md-inline">
+                                                                    {% if active_prop and active_prop.proposed_by.player_id != user.player.id %}
+                                                                        {% translate "Odpowiedz na termin" %}
+                                                                    {% elif active_prop %}
+                                                                        {% translate "Zmień propozycję" %}
+                                                                    {% else %}
+                                                                        {% translate "Umów termin" %}
+                                                                    {% endif %}
+                                                                </span>
+                                                            </a>
+                                                        {% endwith %}
+                                                    {% endif %}
                                                     <button type="button" class="btn btn-primary" data-bs-toggle="modal"
                                                             data-bs-target="#contact-modal-{{ game.id }}">
                                                         <i class="fas fa-envelope"></i>

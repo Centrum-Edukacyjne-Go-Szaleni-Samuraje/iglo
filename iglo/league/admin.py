@@ -3,6 +3,7 @@ from django.contrib import admin
 from league.models import (
     Game,
     GameAIAnalyseUpload,
+    GameDateProposal,
     GameKifubaraUpload,
     Group,
     Member,
@@ -19,9 +20,31 @@ class SeasonModelAdmin(admin.ModelAdmin):
         return False
 
 
+class MissingOgsIdFilter(admin.SimpleListFilter):
+    title = "OGS ID"
+    parameter_name = "ogs_id_status"
+
+    def lookups(self, request, model_admin):
+        return (
+            ("missing_id", "Ma nick OGS, brak OGS ID"),
+            ("has_id", "Ma OGS ID"),
+            ("no_ogs", "Brak konta OGS"),
+        )
+
+    def queryset(self, request, queryset):
+        if self.value() == "missing_id":
+            return queryset.filter(ogs_id__isnull=True).exclude(ogs_username__isnull=True).exclude(ogs_username="")
+        if self.value() == "has_id":
+            return queryset.filter(ogs_id__isnull=False)
+        if self.value() == "no_ogs":
+            return queryset.filter(ogs_username__isnull=True) | queryset.filter(ogs_username="")
+        return queryset
+
+
 class PlayerModelAdmin(admin.ModelAdmin):
-    list_display = ["nick", "first_name", "last_name", "rank", "auto_join", "user"]
-    search_fields = ["nick", "first_name", "last_name", "user__email"]
+    list_display = ["nick", "first_name", "last_name", "rank", "ogs_username", "ogs_id", "auto_join", "user"]
+    list_filter = [MissingOgsIdFilter, "auto_join"]
+    search_fields = ["nick", "first_name", "last_name", "ogs_username", "user__email"]
     list_select_related = ["user"]
     readonly_fields = ["igor", "igor_history"]
 
@@ -103,6 +126,13 @@ class GameKifubaraUploadAdmin(admin.ModelAdmin):
         return False
 
 
+class GameDateProposalAdmin(admin.ModelAdmin):
+    list_display = ["id", "game", "proposed_by", "status", "target_game_date", "created_at", "responded_at"]
+    list_filter = ["status"]
+    raw_id_fields = ["game", "proposed_by"]
+    list_select_related = ["game__black__player", "game__white__player", "proposed_by__player"]
+
+
 admin.site.register(Season, SeasonModelAdmin)
 admin.site.register(Group, GroupModelAdmin)
 admin.site.register(Player, PlayerModelAdmin)
@@ -111,3 +141,4 @@ admin.site.register(Round, RoundModelAdmin)
 admin.site.register(Member, MemberModelAdmin)
 admin.site.register(GameAIAnalyseUpload, GameAIAnalyseUploadAdmin)
 admin.site.register(GameKifubaraUpload, GameKifubaraUploadAdmin)
+admin.site.register(GameDateProposal, GameDateProposalAdmin)

@@ -1,0 +1,1 @@
+[IGLO] Ustalono termin gry: {{ game.black.player.nick }} vs {{ game.white.player.nick }}

@@ -13,11 +13,44 @@
 }
 
 .group-table__result--win {
+    color: #198754;
     font-weight: bold;
 }
 
 .group-table__result--lose {
-    color: rgb(211, 47, 47);
+    color: #d32f2f;
+}
+
+.group-table__result--pending {
+    color: #495057;
+}
+
+.group-table__result--no-result {
+    color: #adb5bd;
+    text-decoration: line-through;
+}
+
+.group-table__result--bye {
+    color: #adb5bd;
+}
+
+.group-table__result-link {
+    color: inherit;
+    text-decoration: none;
+    display: inline-block;
+    padding: 1px 4px;
+    border-radius: 4px;
+}
+
+.group-table__result-link:hover {
+    color: inherit;
+    text-decoration: underline;
+    background-color: rgba(0, 0, 0, 0.05);
+}
+
+.group-table__row {
+    cursor: pointer;
+    transition: background-color 0.12s ease;
 }
 
 .group-table__row--result-promotion {
@@ -30,6 +63,32 @@
 
 .group-table__row--highlighted {
     background-color: #e3e3e3;
+}
+
+.group-table__row--selected {
+    background-color: #e7f1ff !important;
+    outline: 2px solid #0d6efd;
+    outline-offset: -2px;
+}
+
+.group-table__row--current-user {
+    background-color: #f8fbff;
+}
+
+.group-table__row--opp-win {
+    background-color: #e6f4ea;
+}
+
+.group-table__row--opp-lose {
+    background-color: #fce8e6;
+}
+
+.group-table__row--opp-pending {
+    background-color: #fff8e1;
+}
+
+.group-table__row--opp-no-result {
+    background-color: #f1f3f4;
 }
 
 .group-table__cell-name {

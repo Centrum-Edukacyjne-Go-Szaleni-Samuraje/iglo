@@ -1,0 +1,17 @@
+<p>Cześć {{ proposal.proposed_by.player.nick }},</p>
+
+<p>
+    Gracz <strong>{{ responder.player.nick }}</strong> odpowiedział(a) na Twoją propozycję dla partii
+    <strong>{{ game.black.player.nick }} vs {{ game.white.player.nick }}</strong>
+    (Sezon #{{ game.group.season.number }}, Grupa {{ game.group.name }}),
+    że pasuje mu/jej wyłącznie obecny termin gry: <strong>{{ game.date|date:"d/m/Y H:i" }}</strong>.
+</p>
+
+{% if proposal.response_note %}
+    <p><em>Wiadomość: {{ proposal.response_note }}</em></p>
+{% endif %}
+
+<p>
+    Możesz wysłać nową propozycję innych terminów na stronie gry:
+    <a href="{{ domain }}{{ game.get_absolute_url }}#date-proposal">{{ domain }}{{ game.get_absolute_url }}#date-proposal</a>
+</p>

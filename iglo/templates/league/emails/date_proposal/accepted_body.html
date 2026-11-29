@@ -1,0 +1,13 @@
+<p>Cześć,</p>
+
+<p>
+    Gracz <strong>{{ responder.player.nick }}</strong> zaakceptował(a) nowy termin dla partii
+    <strong>{{ game.black.player.nick }} vs {{ game.white.player.nick }}</strong>
+    (Sezon #{{ game.group.season.number }}, Grupa {{ game.group.name }}).
+</p>
+
+<p>Nowy termin gry: <strong>{{ chosen_date|date:"d/m/Y H:i" }}</strong></p>
+
+<p>
+    Link do gry: <a href="{{ domain }}{{ game.get_absolute_url }}">{{ domain }}{{ game.get_absolute_url }}</a>
+</p>

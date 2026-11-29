@@ -28,6 +28,7 @@ from macmahon import macmahon as mm
 
 DAYS_PER_GAME = 7
 NUMBER_OF_BARS = 2
+PROPOSAL_MIN_ADVANCE_DAYS = 3
 
 
 class SeasonState(TextChoices):
@@ -1293,6 +1294,73 @@ class Game(models.Model):
                 return True
                 
         return False
+
+    @property
+    def active_date_proposal(self) -> Optional["GameDateProposal"]:
+        return (
+            self.date_proposals.filter(status=GameDateProposalStatus.PENDING)
+            .select_related("proposed_by__player")
+            .first()
+        )
+
+    def resolve_unanswered_proposal_winner(self) -> Optional["Member"]:
+        """
+        If an overdue game has an unanswered PENDING date proposal that was sent
+        at least PROPOSAL_MIN_ADVANCE_DAYS before the game's scheduled date,
+        the non-responding opponent forfeits and the proposer wins by walkover.
+        """
+        proposal = self.active_date_proposal
+        if proposal and proposal.gives_response_window:
+            return proposal.proposed_by
+        return None
+
+
+class GameDateProposalStatus(TextChoices):
+    PENDING = "pending", _("Oczekuje na odpowiedź")
+    ACCEPTED = "accepted", _("Zaakceptowana")
+    COUNTERED = "countered", _("Odrzucona (kontroferta)")
+    KEPT_DEFAULT = "kept_default", _("Utrzymano obecny termin")
+    CANCELLED = "cancelled", _("Anulowana")
+
+
+class GameDateProposal(models.Model):
+    game = models.ForeignKey(Game, on_delete=models.CASCADE, related_name="date_proposals")
+    proposed_by = models.ForeignKey(Member, on_delete=models.CASCADE, related_name="sent_date_proposals")
+    proposed_dates = ArrayField(models.DateTimeField(), default=list)
+    note = models.CharField(max_length=255, blank=True)
+    response_note = models.CharField(max_length=255, blank=True)
+    status = models.CharField(
+        max_length=16,
+        choices=GameDateProposalStatus.choices,
+        default=GameDateProposalStatus.PENDING,
+    )
+    accepted_date = models.DateTimeField(null=True, blank=True)
+    target_game_date = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    responded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"Proposal #{self.id} for {self.game} by {self.proposed_by} ({self.status})"
+
+    @property
+    def recipient(self) -> Optional[Member]:
+        return self.game.get_opponent(self.proposed_by)
+
+    @property
+    def gives_response_window(self) -> bool:
+        """
+        Returns True if the proposal (or its latest update) was submitted at least
+        PROPOSAL_MIN_ADVANCE_DAYS before target_game_date.
+        """
+        reference_date = self.target_game_date or self.game.date
+        sent_at = self.updated_at or self.created_at
+        if not reference_date or not sent_at:
+            return False
+        return (reference_date - sent_at) >= datetime.timedelta(days=PROPOSAL_MIN_ADVANCE_DAYS)
 
 
 class GameAIAnalyseUploadStatus(TextChoices):

@@ -505,18 +505,31 @@ def send_delayed_games_reminder():
 def mark_overdue_games_as_unplayed():
     """
     Automatically mark games as unplayed if they're 7+ days past deadline and have no result.
+    If there is an unanswered PENDING date proposal submitted at least 3 days before the
+    scheduled game date, the non-responding player loses by walkover.
     """
     if not settings.ENABLE_AUTO_MARK_UNPLAYED_GAMES:
         logger.info("Auto-marking unplayed games skipped - this feature is disabled")
         return
-        
-    games = Game.objects.get_overdue_games()
-    game_count = games.count()
+
+    games = list(
+        Game.objects.get_overdue_games().select_related("black", "white").prefetch_related("date_proposals__proposed_by")
+    )
+    game_count = len(games)
     logger.info(f"Marking {game_count} overdue games as unplayed")
-    
+
+    walkover_awarded = 0
+    for game in games:
+        winner = game.resolve_unanswered_proposal_winner()
+        if winner is not None:
+            walkover_awarded += 1
+        game.win_type = WinType.NOT_PLAYED
+        game.winner = winner
+        game.save(update_fields=["win_type", "winner"])
+
     if game_count > 0:
-        games.update(
-            win_type=WinType.NOT_PLAYED, 
-            winner=None
+        logger.info(
+            "Successfully marked %d overdue games as unplayed (%d with walkover due to unanswered proposal)",
+            game_count,
+            walkover_awarded,
         )
-        logger.info(f"Successfully marked {game_count} overdue games as unplayed")

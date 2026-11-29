@@ -3,6 +3,7 @@ from django.contrib import admin
 from league.models import (
     Game,
     GameAIAnalyseUpload,
+    GameDateProposal,
     GameKifubaraUpload,
     Group,
     Member,
@@ -125,6 +126,13 @@ class GameKifubaraUploadAdmin(admin.ModelAdmin):
         return False
 
 
+class GameDateProposalAdmin(admin.ModelAdmin):
+    list_display = ["id", "game", "proposed_by", "status", "target_game_date", "created_at", "responded_at"]
+    list_filter = ["status"]
+    raw_id_fields = ["game", "proposed_by"]
+    list_select_related = ["game__black__player", "game__white__player", "proposed_by__player"]
+
+
 admin.site.register(Season, SeasonModelAdmin)
 admin.site.register(Group, GroupModelAdmin)
 admin.site.register(Player, PlayerModelAdmin)
@@ -133,3 +141,4 @@ admin.site.register(Round, RoundModelAdmin)
 admin.site.register(Member, MemberModelAdmin)
 admin.site.register(GameAIAnalyseUpload, GameAIAnalyseUploadAdmin)
 admin.site.register(GameKifubaraUpload, GameKifubaraUploadAdmin)
+admin.site.register(GameDateProposal, GameDateProposalAdmin)

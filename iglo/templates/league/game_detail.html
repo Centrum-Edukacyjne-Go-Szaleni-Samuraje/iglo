@@ -16,6 +16,11 @@
     <script type="text/javascript" src="{% static "wgo/wgo.min.js" %}"></script>
     <script type="text/javascript" src="{% static "wgo/wgo.player.min.js" %}"></script>
     <link type="text/css" href="{% static "wgo/wgo.player.css" %}" rel="stylesheet" />
+    {% if can_propose_date %}
+        <script type="text/javascript" src="{% static "flatpickr/flatpickr.min.js" %}"></script>
+        <script type="text/javascript" src="{% static "flatpickr/pl.min.js" %}"></script>
+        <link href="{% static "flatpickr/flatpickr.min.css" %}" rel="stylesheet">
+    {% endif %}
 {% endblock %}
 
 {% block content %}
@@ -102,6 +107,208 @@
                     </div>
                 {% endif %}
                 
+                {% if not object.is_bye and can_view_proposals %}
+                    {% url "game-date-proposal" season_number=object.group.season.number group_name=object.group.name black_player=object.black.player.nick white_player=object.white.player.nick as proposal_url %}
+                    <div class="card mt-3" id="date-proposal">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <strong><i class="fas fa-calendar-check me-1"></i> {% translate "Umawianie terminu gry" %}</strong>
+                            {% if active_proposal %}
+                                <span class="badge bg-warning text-dark">{% translate "Oczekuje na odpowiedź" %}</span>
+                            {% endif %}
+                        </div>
+                        <div class="card-body">
+                            {% if active_proposal %}
+                                <div class="mb-3">
+                                    <p class="mb-2">
+                                        <strong>{{ active_proposal.proposed_by.player.nick }}</strong>
+                                        {% translate "zaproponował(a) następujące terminy" %}
+                                        <small class="text-muted">({{ active_proposal.updated_at|date:"d/m/Y H:i" }})</small>:
+                                    </p>
+                                    {% if active_proposal.note %}
+                                        <p class="fst-italic text-muted mb-2">„{{ active_proposal.note }}”</p>
+                                    {% endif %}
+                                    {% if active_proposal.gives_response_window %}
+                                        <div class="alert alert-info py-2 small mb-2">
+                                            <i class="fas fa-info-circle me-1"></i>
+                                            {% blocktrans with days=proposal_min_advance_days %}Propozycja wysłana co najmniej {{ days }} dni przed terminem gry — brak odpowiedzi skutkuje przegraną walkowerem, jeśli gra nie zostanie rozegrana.{% endblocktrans %}
+                                        </div>
+                                    {% else %}
+                                        <div class="alert alert-secondary py-2 small mb-2">
+                                            <i class="fas fa-clock me-1"></i>
+                                            {% blocktrans with days=proposal_min_advance_days %}Propozycja wysłana mniej niż {{ days }} dni przed terminem gry — nie zmienia odpowiedzialności za walkowera; przy braku porozumienia obowiązuje obecny termin gry.{% endblocktrans %}
+                                        </div>
+                                    {% endif %}
+
+                                    {% if can_propose_date and current_member.id != active_proposal.proposed_by_id %}
+                                        <div class="d-flex flex-wrap gap-2 mb-3">
+                                            {% for dt in active_proposal.proposed_dates %}
+                                                <form method="post" action="{{ proposal_url }}" class="d-inline">
+                                                    {% csrf_token %}
+                                                    <input type="hidden" name="proposal_id" value="{{ active_proposal.id }}">
+                                                    <input type="hidden" name="chosen_date_index" value="{{ forloop.counter0 }}">
+                                                    <button type="submit" name="action-accept-proposal" class="btn btn-success btn-sm">
+                                                        <i class="fas fa-check me-1"></i>{% translate "Akceptuj" %}: {{ dt|date:"d/m/Y H:i" }}
+                                                    </button>
+                                                </form>
+                                            {% endfor %}
+                                        </div>
+
+                                        <div class="d-flex flex-wrap gap-2 mb-3">
+                                            <button class="btn btn-outline-primary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#counter-proposal-collapse" aria-expanded="false">
+                                                <i class="fas fa-exchange-alt me-1"></i>{% translate "Odrzuć i zaproponuj inne terminy" %}
+                                            </button>
+                                            <button class="btn btn-outline-secondary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#keep-default-collapse" aria-expanded="false">
+                                                <i class="fas fa-calendar-day me-1"></i>{% translate "Pasuje mi tylko obecny termin" %} ({{ object.date|date:"d/m/Y H:i" }})
+                                            </button>
+                                        </div>
+
+                                        <div class="collapse mb-3" id="counter-proposal-collapse">
+                                            <div class="card card-body bg-light">
+                                                <h6 class="mb-2">{% translate "Zaproponuj inne terminy (kontroferta)" %}</h6>
+                                                <form method="post" action="{{ proposal_url }}">
+                                                    {% csrf_token %}
+                                                    <div class="row g-2 mb-2">
+                                                        <div class="col-md-4">{{ proposal_form.date_1.label_tag }}{{ proposal_form.date_1 }}</div>
+                                                        <div class="col-md-4">{{ proposal_form.date_2.label_tag }}{{ proposal_form.date_2 }}</div>
+                                                        <div class="col-md-4">{{ proposal_form.date_3.label_tag }}{{ proposal_form.date_3 }}</div>
+                                                    </div>
+                                                    <div class="mb-2">{{ proposal_form.note.label_tag }}{{ proposal_form.note }}</div>
+                                                    <button type="submit" name="action-propose-dates" class="btn btn-primary btn-sm">
+                                                        {% translate "Wyślij kontrofertę" %}
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        </div>
+
+                                        <div class="collapse mb-3" id="keep-default-collapse">
+                                            <div class="card card-body bg-light">
+                                                <form method="post" action="{{ proposal_url }}">
+                                                    {% csrf_token %}
+                                                    <input type="hidden" name="proposal_id" value="{{ active_proposal.id }}">
+                                                    <p class="small mb-2">
+                                                        {% translate "Poinformujesz przeciwnika, że możesz zagrać wyłącznie w obecnie zaplanowanym terminie" %}
+                                                        <strong>{{ object.date|date:"d/m/Y H:i" }}</strong>.
+                                                    </p>
+                                                    <div class="mb-2">
+                                                        <input type="text" name="response_note" maxlength="255" class="form-control form-control-sm"
+                                                               placeholder="{% translate 'Opcjonalna wiadomość dla przeciwnika...' %}">
+                                                    </div>
+                                                    <button type="submit" name="action-keep-default-date" class="btn btn-secondary btn-sm">
+                                                        {% translate "Potwierdź obecny termin" %}
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    {% elif can_propose_date and current_member.id == active_proposal.proposed_by_id %}
+                                        <ul class="mb-2">
+                                            {% for dt in active_proposal.proposed_dates %}
+                                                <li><strong>{{ dt|date:"d/m/Y H:i" }}</strong></li>
+                                            {% endfor %}
+                                        </ul>
+                                        <div class="d-flex flex-wrap gap-2 mb-2">
+                                            <button class="btn btn-outline-primary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#update-proposal-collapse" aria-expanded="false">
+                                                <i class="fas fa-edit me-1"></i>{% translate "Zaktualizuj propozycję" %}
+                                            </button>
+                                            <form method="post" action="{{ proposal_url }}" class="d-inline">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="proposal_id" value="{{ active_proposal.id }}">
+                                                <button type="submit" name="action-cancel-proposal" class="btn btn-outline-danger btn-sm">
+                                                    <i class="fas fa-times me-1"></i>{% translate "Anuluj propozycję" %}
+                                                </button>
+                                            </form>
+                                        </div>
+                                        <div class="collapse mt-2" id="update-proposal-collapse">
+                                            <div class="card card-body bg-light">
+                                                <form method="post" action="{{ proposal_url }}">
+                                                    {% csrf_token %}
+                                                    <div class="row g-2 mb-2">
+                                                        <div class="col-md-4">{{ proposal_form.date_1.label_tag }}{{ proposal_form.date_1 }}</div>
+                                                        <div class="col-md-4">{{ proposal_form.date_2.label_tag }}{{ proposal_form.date_2 }}</div>
+                                                        <div class="col-md-4">{{ proposal_form.date_3.label_tag }}{{ proposal_form.date_3 }}</div>
+                                                    </div>
+                                                    <div class="mb-2">{{ proposal_form.note.label_tag }}{{ proposal_form.note }}</div>
+                                                    <button type="submit" name="action-propose-dates" class="btn btn-primary btn-sm">
+                                                        {% translate "Zapisz zmiany w propozycji" %}
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    {% else %}
+                                        <ul class="mb-2">
+                                            {% for dt in active_proposal.proposed_dates %}
+                                                <li><strong>{{ dt|date:"d/m/Y H:i" }}</strong></li>
+                                            {% endfor %}
+                                        </ul>
+                                    {% endif %}
+                                </div>
+                            {% elif can_propose_date %}
+                                <p class="small text-muted mb-2">
+                                    {% blocktrans with days=proposal_min_advance_days %}Zaproponuj przeciwnikowi 1–3 alternatywne terminy. Aby brak odpowiedzi przeciwnika mógł skutkować walkowerem, wyślij propozycję co najmniej {{ days }} dni przed aktualnym terminem gry. Przy braku porozumienia obowiązuje obecny termin.{% endblocktrans %}
+                                </p>
+                                {% if is_within_3_days %}
+                                    <div class="alert alert-warning py-2 small mb-2">
+                                        <i class="fas fa-exclamation-triangle me-1"></i>
+                                        {% blocktrans with days=proposal_min_advance_days %}Do aktualnego terminu gry pozostało mniej niż {{ days }} dni. Nadal możesz wysłać propozycję, ale nie zmieni ona odpowiedzialności za walkowera.{% endblocktrans %}
+                                    </div>
+                                {% endif %}
+                                <form method="post" action="{{ proposal_url }}">
+                                    {% csrf_token %}
+                                    <div class="row g-2 mb-2">
+                                        <div class="col-md-4">{{ proposal_form.date_1.label_tag }}{{ proposal_form.date_1 }}</div>
+                                        <div class="col-md-4">{{ proposal_form.date_2.label_tag }}{{ proposal_form.date_2 }}</div>
+                                        <div class="col-md-4">{{ proposal_form.date_3.label_tag }}{{ proposal_form.date_3 }}</div>
+                                    </div>
+                                    <div class="mb-2">{{ proposal_form.note.label_tag }}{{ proposal_form.note }}</div>
+                                    <button type="submit" name="action-propose-dates" class="btn btn-primary btn-sm">
+                                        <i class="fas fa-paper-plane me-1"></i>{% translate "Wyślij propozycję terminów" %}
+                                    </button>
+                                </form>
+                            {% endif %}
+
+                            {% if proposal_history %}
+                                <hr>
+                                <h6 class="text-muted">{% translate "Historia propozycji" %}</h6>
+                                <div class="table-responsive">
+                                    <table class="table table-sm small mb-0">
+                                        <thead>
+                                            <tr>
+                                                <th>{% translate "Wysłano" %}</th>
+                                                <th>{% translate "Autor" %}</th>
+                                                <th>{% translate "Proponowane terminy" %}</th>
+                                                <th>{% translate "Status" %}</th>
+                                                <th>{% translate "≥3 dni" %}</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for prop in proposal_history %}
+                                                <tr>
+                                                    <td>{{ prop.updated_at|date:"d/m/Y H:i" }}</td>
+                                                    <td>{{ prop.proposed_by.player.nick }}</td>
+                                                    <td>
+                                                        {% for dt in prop.proposed_dates %}
+                                                            <span class="badge {% if prop.accepted_date == dt %}bg-success{% else %}bg-light text-dark border{% endif %}">{{ dt|date:"d/m/Y H:i" }}</span>
+                                                        {% endfor %}
+                                                        {% if prop.note %}<div class="text-muted fst-italic">{{ prop.note }}</div>{% endif %}
+                                                        {% if prop.response_note %}<div class="text-muted">{% translate "Odpowiedź" %}: {{ prop.response_note }}</div>{% endif %}
+                                                    </td>
+                                                    <td>{{ prop.get_status_display }}</td>
+                                                    <td>
+                                                        {% if prop.gives_response_window %}
+                                                            <span class="text-success"><i class="fas fa-check"></i></span>
+                                                        {% else %}
+                                                            <span class="text-muted"><i class="fas fa-minus"></i></span>
+                                                        {% endif %}
+                                                    </td>
+                                                </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endif %}
+
                 {% if not object.is_bye %}
                     <div class="card mt-3">
                         <div class="card-header">
@@ -152,4 +359,17 @@
             </div>
         {% endif %}
     </div>
+    </div>
+    {% if can_propose_date %}
+        <script type="text/javascript">
+            flatpickr(".js-proposal-datetime", {
+                enableTime: true,
+                time_24hr: true,
+                dateFormat: "Y-m-d H:i",
+                locale: "pl",
+                minDate: "{% if object.group.type == 'mcmahon' %}{{ object.round.start_date|date:'Y-m-d' }}{% else %}{{ object.group.season.start_date|date:'Y-m-d' }}{% endif %}",
+                maxDate: "{% if object.group.type == 'mcmahon' %}{{ object.round.end_date|date:'Y-m-d' }}{% else %}{{ object.group.season.end_date|date:'Y-m-d' }}{% endif %}",
+            });
+        </script>
+    {% endif %}
 {% endblock %}

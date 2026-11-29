@@ -251,3 +251,58 @@ class PlayerUpdateForm(forms.ModelForm):
         if commit:
             player.save()
         return player
+
+
+class GameDateProposalForm(forms.Form):
+    date_1 = forms.DateTimeField(
+        required=True,
+        label=_("Proponowany termin #1"),
+        input_formats=["%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M", "%d/%m/%Y %H:%M"],
+        widget=forms.TextInput(attrs={"class": "form-control js-proposal-datetime", "autocomplete": "off"}),
+    )
+    date_2 = forms.DateTimeField(
+        required=False,
+        label=_("Proponowany termin #2 (opcjonalnie)"),
+        input_formats=["%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M", "%d/%m/%Y %H:%M"],
+        widget=forms.TextInput(attrs={"class": "form-control js-proposal-datetime", "autocomplete": "off"}),
+    )
+    date_3 = forms.DateTimeField(
+        required=False,
+        label=_("Proponowany termin #3 (opcjonalnie)"),
+        input_formats=["%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M", "%d/%m/%Y %H:%M"],
+        widget=forms.TextInput(attrs={"class": "form-control js-proposal-datetime", "autocomplete": "off"}),
+    )
+    note = forms.CharField(
+        required=False,
+        max_length=255,
+        label=_("Krótka notatka (opcjonalnie)"),
+        widget=forms.TextInput(
+            attrs={
+                "class": "form-control",
+                "placeholder": _("np. mogę też +/- 30 min"),
+            }
+        ),
+    )
+
+    def __init__(self, *args, game: Game, **kwargs):
+        self.game = game
+        super().__init__(*args, **kwargs)
+
+    def clean(self):
+        cleaned_data = super().clean()
+        season = self.game.group.season
+        dates = []
+        for field_name in ("date_1", "date_2", "date_3"):
+            dt = cleaned_data.get(field_name)
+            if dt is None:
+                continue
+            if not (season.start_date <= dt.date() <= season.end_date):
+                self.add_error(field_name, _("Gra musi zostać rozegrana w trakcie trwania sezonu."))
+                continue
+            if dt not in dates:
+                dates.append(dt)
+        cleaned_data["proposed_dates"] = dates
+        return cleaned_data
+
+    def get_proposed_dates(self):
+        return self.cleaned_data.get("proposed_dates", [])

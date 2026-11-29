@@ -1,0 +1,1 @@
+[IGLO] Propozycja terminu gry: {{ game.black.player.nick }} vs {{ game.white.player.nick }}

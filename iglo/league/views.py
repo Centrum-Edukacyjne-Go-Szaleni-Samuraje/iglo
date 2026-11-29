@@ -346,7 +346,18 @@ class GroupAllGamesView(GroupObjectMixin, DetailView):
         context = super().get_context_data(**kwargs)
         
         # Get all games from the group and exclude byes
-        games = Game.objects.filter(group=self.object).exclude(win_type=WinType.BYE).select_related('assigned_teacher')
+        games = (
+            Game.objects.filter(group=self.object)
+            .exclude(win_type=WinType.BYE)
+            .select_related(
+                "assigned_teacher",
+                "black__player",
+                "white__player",
+                "winner__player",
+                "round",
+                "group__season",
+            )
+        )
         
         # Custom sort by initial order of both players, higher player first
         games = sorted(games, key=lambda game: (

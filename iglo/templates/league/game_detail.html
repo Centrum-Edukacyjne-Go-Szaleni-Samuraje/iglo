@@ -166,7 +166,7 @@
                                             <div class="card card-body bg-light">
                                                 <h6 class="mb-2">{% translate "Zaproponuj inne terminy (kontroferta)" %}</h6>
                                                 <p class="small text-muted mb-2">
-                                                    <i class="fas fa-globe me-1"></i>{% translate "Wszystkie godziny w formularzu podawane są w czasie polskim" %} <strong>(Europe/Warsaw — CET/CEST)</strong>.
+                                                    <i class="fas fa-globe me-1"></i>{% translate "Wszystkie godziny w formularzu podawane są w czasie środkowoeuropejskim" %} <strong>(CET/CEST, Europe/Warsaw)</strong>.
                                                     <span class="js-user-tz-hint ms-1 d-none" data-tz-template="{% translate 'Twoja wykryta strefa czasowa: {tz}.' %}"></span>
                                                 </p>
                                                 <form method="post" action="{{ proposal_url }}">
@@ -224,7 +224,7 @@
                                         <div class="collapse mt-2" id="update-proposal-collapse">
                                             <div class="card card-body bg-light">
                                                 <p class="small text-muted mb-2">
-                                                    <i class="fas fa-globe me-1"></i>{% translate "Wszystkie godziny w formularzu podawane są w czasie polskim" %} <strong>(Europe/Warsaw — CET/CEST)</strong>.
+                                                    <i class="fas fa-globe me-1"></i>{% translate "Wszystkie godziny w formularzu podawane są w czasie środkowoeuropejskim" %} <strong>(CET/CEST, Europe/Warsaw)</strong>.
                                                     <span class="js-user-tz-hint ms-1 d-none" data-tz-template="{% translate 'Twoja wykryta strefa czasowa: {tz}.' %}"></span>
                                                 </p>
                                                 <form method="post" action="{{ proposal_url }}">
@@ -254,7 +254,7 @@
                                     {% blocktrans with days=proposal_min_advance_days %}Zaproponuj przeciwnikowi 1–3 alternatywne terminy. Aby brak odpowiedzi przeciwnika mógł skutkować walkowerem, wyślij propozycję co najmniej {{ days }} dni przed aktualnym terminem gry. Przy braku porozumienia obowiązuje obecny termin.{% endblocktrans %}
                                 </p>
                                 <p class="small text-muted mb-2">
-                                    <i class="fas fa-globe me-1"></i>{% translate "Wszystkie godziny w formularzu podawane są w czasie polskim" %} <strong>(Europe/Warsaw — CET/CEST)</strong>.
+                                    <i class="fas fa-globe me-1"></i>{% translate "Wszystkie godziny w formularzu podawane są w czasie środkowoeuropejskim" %} <strong>(CET/CEST, Europe/Warsaw)</strong>.
                                     <span class="js-user-tz-hint ms-1 d-none" data-tz-template="{% translate 'Twoja wykryta strefa czasowa: {tz}.' %}"></span>
                                 </p>
                                 {% if is_within_3_days %}

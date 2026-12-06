@@ -220,3 +220,32 @@ class GameDateProposalTests(TestCase):
         self.assertEqual(resp2.status_code, 302)
         self.game.refresh_from_db()
         self.assertEqual(self.game.date, d1)
+
+
+class EmailBaseUrlAndTimezoneTests(TestCase):
+    @override_settings(DOMAIN="iglo.szalenisamuraje.org", BASE_URL="https://iglo.go.art.pl")
+    def test_legacy_prod_domain_maps_to_iglo_go_art_pl(self):
+        from utils.emails import get_email_base_url
+
+        self.assertEqual(get_email_base_url(), "https://iglo.go.art.pl")
+
+    @override_settings(DOMAIN="dev.iglo.szalenisamuraje.org", BASE_URL="https://iglo.go.art.pl")
+    def test_dev_domain_is_preserved(self):
+        from utils.emails import get_email_base_url
+
+        self.assertEqual(get_email_base_url(), "https://dev.iglo.szalenisamuraje.org")
+
+    def test_timezone_tags_handle_cet_and_cest(self):
+        from utils.templatetags.timezone_tags import local_datetime, warsaw_datetime, warsaw_iso, warsaw_tz
+
+        winter_dt = datetime.datetime(2026, 12, 19, 17, 0)
+        summer_dt = datetime.datetime(2026, 7, 15, 17, 0)
+
+        self.assertEqual(warsaw_tz(winter_dt), "CET")
+        self.assertEqual(warsaw_datetime(winter_dt), "19/12/2026 17:00 CET")
+        self.assertEqual(warsaw_iso(winter_dt), "2026-12-19T17:00:00+01:00")
+        self.assertIn('datetime="2026-12-19T17:00:00+01:00"', local_datetime(winter_dt))
+
+        self.assertEqual(warsaw_tz(summer_dt), "CEST")
+        self.assertEqual(warsaw_datetime(summer_dt), "15/07/2026 17:00 CEST")
+        self.assertEqual(warsaw_iso(summer_dt), "2026-07-15T17:00:00+02:00")

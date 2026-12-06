@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% load static i18n %}
+{% load static i18n timezone_tags %}
 
 {% block page_title %}{{ object.nick }}{% endblock %}
 
@@ -133,7 +133,7 @@
                                                     <h6>{{ game | result }}</h6>
                                                 {% elif game.date %}
                                                     <div>
-                                                        <i class="fas fa-calendar-day"></i> {{ game.date }}
+                                                        <i class="fas fa-calendar-day"></i> {% local_datetime game.date %}
                                                         {% if game.is_delayed %}
                                                             <i class="fas fa-exclamation-triangle text-danger"
                                                                data-bs-toggle="tooltip" data-bs-placement="top"

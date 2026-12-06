@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n timezone_tags %}
 {% if games %}
     <div class="container">
         {% for game in games %}
@@ -21,7 +21,7 @@
                 </div>
                 <div class="col {% if not full %} order-md-last {% endif %}">
                     <span class="text-muted small">
-                        {{ game.date }}
+                        {% local_datetime game.date %}
                     </span>
                 </div>
                 <div class="col-1">

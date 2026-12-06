@@ -1,3 +1,5 @@
+{% load timezone_tags %}<p><small><em>English below</em></small></p>
+
 <p>Cześć {{ recipient.player.nick }},</p>
 
 <p>
@@ -14,7 +16,7 @@
 
 <ul>
     {% for dt in proposal.proposed_dates %}
-        <li><strong>{{ dt|date:"d/m/Y H:i" }}</strong></li>
+        <li><strong>{{ dt|warsaw_datetime }}</strong> (Europe/Warsaw)</li>
     {% endfor %}
 </ul>
 
@@ -23,7 +25,7 @@
 {% endif %}
 
 <p>
-    Aktualny termin gry: {{ game.date|date:"d/m/Y H:i" }}.<br>
+    Aktualny termin gry: <strong>{{ game.date|warsaw_datetime }}</strong> (Europe/Warsaw).<br>
     Wejdź na stronę gry, aby zaakceptować jeden z terminów, zaproponować inne lub potwierdzić, że pasuje Ci tylko obecny termin:
 </p>
 
@@ -32,3 +34,41 @@
 </p>
 
 <p><small>Uwaga: brak odpowiedzi na propozycję wysłaną co najmniej 3 dni przed terminem gry skutkuje przegraną walkowerem, jeśli gra nie zostanie rozegrana.</small></p>
+
+<br>
+<p><b>[ENGLISH]</b></p>
+
+<p>Hi {{ recipient.player.nick }},</p>
+
+<p>
+    {% if action_kind == "countered" %}
+        <strong>{{ proposer.player.nick }}</strong> proposed alternative times for your game
+    {% elif action_kind == "updated" %}
+        <strong>{{ proposer.player.nick }}</strong> updated their time proposal for your game
+    {% else %}
+        <strong>{{ proposer.player.nick }}</strong> proposed new times for your game
+    {% endif %}
+    <strong>{{ game.black.player.nick }} vs {{ game.white.player.nick }}</strong>
+    (Season #{{ game.group.season.number }}, Group {{ game.group.name }}):
+</p>
+
+<ul>
+    {% for dt in proposal.proposed_dates %}
+        <li><strong>{{ dt|warsaw_datetime }}</strong> (Europe/Warsaw)</li>
+    {% endfor %}
+</ul>
+
+{% if proposal.note %}
+    <p><em>Note: {{ proposal.note }}</em></p>
+{% endif %}
+
+<p>
+    Currently scheduled time: <strong>{{ game.date|warsaw_datetime }}</strong> (Europe/Warsaw).<br>
+    Open the game page to accept a time (displayed in your local timezone on the website), send a counter-proposal, or confirm that only the current time works for you:
+</p>
+
+<p>
+    <a href="{{ domain }}{{ game.get_absolute_url }}#date-proposal">{{ domain }}{{ game.get_absolute_url }}#date-proposal</a>
+</p>
+
+<p><small>Note: leaving a proposal sent at least 3 days before the scheduled game time unanswered results in a walkover loss if the game is not played.</small></p>

@@ -1,1 +1,1 @@
-[IGLO] Ustalono termin gry: {{ game.black.player.nick }} vs {{ game.white.player.nick }}
+[IGLO] Ustalono termin gry / Game time confirmed: {{ game.black.player.nick }} vs {{ game.white.player.nick }}

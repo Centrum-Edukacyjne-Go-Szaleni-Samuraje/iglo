@@ -1,14 +1,15 @@
-<p>
+{% load timezone_tags %}<p>
     Cześć {{ game.black.player.nick }} i {{ game.white.player.nick }}, <br>
     Czas na Waszą grę w IGLO! <br>
 </p>
 <p>
-    Wstępnie jest zaplanowana na {{game.date}}, czy ten termin Wam odpowiada? <br>
+    Wstępnie jest zaplanowana na <b>{{ game.date|warsaw_datetime }}</b> (czas polski / Europe/Warsaw) — czy ten termin Wam odpowiada? <br>
     Jeśli tak, odpowiedz na tego maila ("Odpowiedz wszystkim") pisząc "<b>potwierdzam</b>" lub coś w tym stylu. <br>
-    Jeśli nie, <b>zaproponuj proszę inną datę i godzinę</b>, która może pasować Wam obu. <br>
+    Jeśli nie, <b>zaproponuj proszę inne terminy bezpośrednio na stronie gry</b> (lub odpowiedz na tego maila):<br>
+    <a href="{{ domain }}{{ game.get_absolute_url }}#date-proposal">{{ domain }}{{ game.get_absolute_url }}#date-proposal</a>
 </p>
 <p>
-    Aby ułatwić planowanie partii obu graczom i uniknąć walkowerów, proszę o odpowiedź w ciągu <b>48 godzin</b>. <br>
+    Aby ułatwić planowanie partii obu graczom i uniknąć walkowerów, prosimy o odpowiedź w ciągu <b>48 godzin</b> (i co najmniej 3 dni przed terminem gry w przypadku propozycji zmiany terminu). <br>
 </p>
 <p>
     Powodzenia i do zobaczenia przy planszy! <br>
@@ -26,12 +27,13 @@
     It's time for your game in IGLO!<br>
 </p>
 <p>
-    It is initially scheduled for {{game.date}}, does this date work for you? <br>
+    It is initially scheduled for <b>{{ game.date|warsaw_datetime }}</b> (Poland time / Europe/Warsaw) — does this date work for you? <br>
     If so, please reply to this email ("Reply All") with "<b>confirmed</b>" or something similar. <br>
-    If not, please <b>suggest another date and time</b> that might work for both of you. <br>
+    If not, please <b>propose alternative dates directly on the game page</b> (or reply to this email):<br>
+    <a href="{{ domain }}{{ game.get_absolute_url }}#date-proposal">{{ domain }}{{ game.get_absolute_url }}#date-proposal</a>
 </p>
 <p>
-    To make it easier for both players to schedule the game and to avoid forfeits, please respond within <b>48 hours</b>. <br>
+    To make it easier for both players to schedule the game and to avoid forfeits, please respond within <b>48 hours</b> (and at least 3 days before the scheduled time if proposing a reschedule). <br>
 </p>
 <p>
     Good luck and see you at the board! <br>

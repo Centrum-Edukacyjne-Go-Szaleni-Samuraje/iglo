@@ -179,6 +179,47 @@
     var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
         return new bootstrap.Tooltip(tooltipTriggerEl)
     })
+
+    (function localizeDateTimes() {
+        var userTz = null;
+        try {
+            userTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        } catch (e) {
+            return;
+        }
+        if (!userTz) return;
+
+        var formatter;
+        try {
+            formatter = new Intl.DateTimeFormat('en-GB', {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false,
+                timeZone: userTz,
+                timeZoneName: 'short',
+            });
+        } catch (e) {
+            return;
+        }
+
+        document.querySelectorAll('time.js-local-datetime[datetime]').forEach(function (el) {
+            var dt = new Date(el.getAttribute('datetime'));
+            if (isNaN(dt.getTime())) return;
+            var formatted = formatter.format(dt).replace(',', '');
+            el.textContent = formatted;
+        });
+
+        if (userTz !== 'Europe/Warsaw') {
+            document.querySelectorAll('.js-user-tz-hint').forEach(function (el) {
+                var template = el.getAttribute('data-tz-template') || '';
+                el.textContent = template.replace('{tz}', userTz);
+                el.classList.remove('d-none');
+            });
+        }
+    })();
 </script>
 </body>
 </html>

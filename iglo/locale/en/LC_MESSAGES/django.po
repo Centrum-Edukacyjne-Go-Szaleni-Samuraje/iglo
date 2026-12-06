@@ -2306,3 +2306,11 @@ msgstr "Edit proposal"
 
 msgid "Umów termin"
 msgstr "Schedule game"
+
+
+#: iglo/templates/league/game_detail.html iglo/templates/league/game_form.html
+msgid "Wszystkie godziny w formularzu podawane są w czasie polskim"
+msgstr "All times in this form are entered in Poland time"
+
+msgid "Twoja wykryta strefa czasowa: {tz}."
+msgstr "Your detected timezone: {tz}."

@@ -1,10 +1,10 @@
-<p>Cześć {{ proposal.proposed_by.player.nick }},</p>
+{% load timezone_tags %}<p>Cześć {{ proposal.proposed_by.player.nick }},</p>
 
 <p>
     Gracz <strong>{{ responder.player.nick }}</strong> odpowiedział(a) na Twoją propozycję dla partii
     <strong>{{ game.black.player.nick }} vs {{ game.white.player.nick }}</strong>
     (Sezon #{{ game.group.season.number }}, Grupa {{ game.group.name }}),
-    że pasuje mu/jej wyłącznie obecny termin gry: <strong>{{ game.date|date:"d/m/Y H:i" }}</strong>.
+    że pasuje mu/jej wyłącznie obecny termin gry: <strong>{{ game.date|warsaw_datetime }}</strong> (Europe/Warsaw).
 </p>
 
 {% if proposal.response_note %}
@@ -13,5 +13,26 @@
 
 <p>
     Możesz wysłać nową propozycję innych terminów na stronie gry:
+    <a href="{{ domain }}{{ game.get_absolute_url }}#date-proposal">{{ domain }}{{ game.get_absolute_url }}#date-proposal</a>
+</p>
+
+<br>
+<p><b>[ENGLISH]</b></p>
+
+<p>Hi {{ proposal.proposed_by.player.nick }},</p>
+
+<p>
+    <strong>{{ responder.player.nick }}</strong> responded to your proposal for
+    <strong>{{ game.black.player.nick }} vs {{ game.white.player.nick }}</strong>
+    (Season #{{ game.group.season.number }}, Group {{ game.group.name }}),
+    stating that only the currently scheduled time works for them: <strong>{{ game.date|warsaw_datetime }}</strong> (Europe/Warsaw).
+</p>
+
+{% if proposal.response_note %}
+    <p><em>Note: {{ proposal.response_note }}</em></p>
+{% endif %}
+
+<p>
+    You can send a new proposal with different times on the game page:
     <a href="{{ domain }}{{ game.get_absolute_url }}#date-proposal">{{ domain }}{{ game.get_absolute_url }}#date-proposal</a>
 </p>

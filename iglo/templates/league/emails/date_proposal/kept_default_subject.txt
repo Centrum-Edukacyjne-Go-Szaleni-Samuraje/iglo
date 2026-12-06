@@ -1,1 +1,1 @@
-[IGLO] Odpowiedź na propozycję terminu: {{ game.black.player.nick }} vs {{ game.white.player.nick }}
+[IGLO] Odpowiedź na propozycję terminu / Time proposal response: {{ game.black.player.nick }} vs {{ game.white.player.nick }}
